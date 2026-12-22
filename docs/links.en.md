@@ -49,6 +49,13 @@ reachable when added (September 2026).
 - [jb-xyz/openGBW](https://github.com/jb-xyz/openGBW) — further development: ESP32, HX711, OLED, rotary encoder, button-pulse mode
 - [jaapp/smart-grind-by-weight](https://github.com/jaapp/smart-grind-by-weight) — ESP32-S3 with touch AMOLED, learns the drip after stop, tops up in pulses
 - [preetpatel/smart-grind-by-weight](https://github.com/preetpatel/smart-grind-by-weight) — fork with diagnostics and more reliable motor/BLE handling
+- [techdregs/Mignon_BLE](https://github.com/techdregs/Mignon_BLE) — Eureka Mignon with a Xiao ESP32-C3, HX711 and Android app; a fixed margin instead of a learned drip ([video](https://www.youtube.com/watch?v=cGao4EKNTic))
+- [techdregs/BLE-Logging-Scale](https://github.com/techdregs/BLE-Logging-Scale) — the same scale without the grinder, with logging ([video](https://www.youtube.com/watch?v=ksemL5_kvDw))
+- [techdregs/Gravmietric-Espresso](https://github.com/techdregs/Gravmietric-Espresso) — brew by weight with two ESP32-C3 (scale + switch); stops without lead ([video](https://www.youtube.com/watch?v=F2MHTHJ8umk))
+- [Baratza Sette 270 Wi review (Kaffeemacher, German)](https://www.youtube.com/watch?v=fVxnGhkCxL4) — production grinder with a built-in scale as a model
+
+How these projects, the ways around the drip after stop and the parts compare:
+[`grind-by-weight.md`](grind-by-weight.md) (German only).
 
 ## Tools
 

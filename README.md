@@ -828,6 +828,8 @@ Alle Versionen und woher Inkompatibilitäten kommen: [`docs/versionen.md`](docs/
 ## 📚 Quellen
 
 Alle Links nach Themen, auch zu Waagen und Grind by Weight: [`docs/links.md`](docs/links.md).
+Fremdprojekte zum Mahlen nach Gewicht, ihre Verfahren gegen den Nachlauf und die
+Bauteile dazu: [`docs/grind-by-weight.md`](docs/grind-by-weight.md).
 
 - Bezzera: Bedienungsanleitung „Matrix Duo“ (IT/EN/FR/DE/ES/ZH, 2018 und 2020), mit Bildschirmfotos der Oberfläche in Originalauflösung —
   [Whole Latte Love](https://www.wholelattelove.com/cdn/shop/files/Bezzera_DUO_Matrix_Manual.pdf),

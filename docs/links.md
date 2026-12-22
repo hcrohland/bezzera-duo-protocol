@@ -49,6 +49,13 @@ Links waren beim Eintragen (September 2026) erreichbar.
 - [jb-xyz/openGBW](https://github.com/jb-xyz/openGBW) — Weiterentwicklung: ESP32, HX711, OLED, Drehgeber, Tastendruck-Modus
 - [jaapp/smart-grind-by-weight](https://github.com/jaapp/smart-grind-by-weight) — ESP32-S3 mit Touch-AMOLED, lernt Nachlauf, mahlt in Stößen nach
 - [preetpatel/smart-grind-by-weight](https://github.com/preetpatel/smart-grind-by-weight) — Fork mit Diagnose und stabilerem Motor-/BLE-Verhalten
+- [techdregs/Mignon_BLE](https://github.com/techdregs/Mignon_BLE) — Eureka Mignon mit Xiao ESP32-C3, HX711 und Android-App; fester Abstand zum Ziel statt gelerntem Nachlauf ([Video](https://www.youtube.com/watch?v=cGao4EKNTic))
+- [techdregs/BLE-Logging-Scale](https://github.com/techdregs/BLE-Logging-Scale) — dieselbe Waage ohne Mühle, mit Protokollierung ([Video](https://www.youtube.com/watch?v=ksemL5_kvDw))
+- [techdregs/Gravmietric-Espresso](https://github.com/techdregs/Gravmietric-Espresso) — Brew by Weight mit zwei ESP32-C3 (Waage + Schalter); stoppt ohne Vorhalt ([Video](https://www.youtube.com/watch?v=F2MHTHJ8umk))
+- [Baratza Sette 270 Wi im Test (Kaffeemacher)](https://www.youtube.com/watch?v=fVxnGhkCxL4) — Serienmühle mit eingebauter Waage als Vorbild
+
+Einordnung dieser Projekte, der Verfahren gegen den Nachlauf und der Bauteile:
+[`grind-by-weight.md`](grind-by-weight.md).
 
 ## Werkzeuge
 

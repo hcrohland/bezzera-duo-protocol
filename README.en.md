@@ -825,6 +825,8 @@ All versions and where incompatibilities come from: [`docs/versionen.en.md`](doc
 ## 📚 Sources
 
 All links by topic, including scales and grind by weight: [`docs/links.en.md`](docs/links.en.md).
+Other grind-by-weight projects, their ways around the drip after stop and the parts
+for it: [`docs/grind-by-weight.md`](docs/grind-by-weight.md) (German only).
 
 - Bezzera: operating manual „Matrix Duo“ (IT/EN/FR/DE/ES/ZH, 2018 and 2020), with screenshots of the user interface in original resolution —
   [Whole Latte Love](https://www.wholelattelove.com/cdn/shop/files/Bezzera_DUO_Matrix_Manual.pdf),
