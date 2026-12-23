@@ -16,6 +16,9 @@ manifest, so the floor is enforced by ``esphome: min_version:`` in the
 reference YAMLs (atom-s3-lite.yaml here) and declared at this baseline.
 Distribution: consumed via ``github://hcrohland/bezzera-duo-protocol@<tag>``
 with ``refresh: never`` — pin both the component ref and the ESPHome version.
+User-facing documentation: ``README.md`` next to this file. Every YAML option
+in the schemas carries a doc string (voluptuous ``Marker.description``,
+attached by ``_doc``) for schema-doc readers (issue #18, user story 16).
 """
 
 import esphome.codegen as cg
@@ -101,14 +104,37 @@ DUO_VALUE = {
 }
 
 
+def _doc(marker, text):
+    """Attach a doc string to a schema option marker and return it.
+
+    voluptuous reserves ``Marker.description`` for exactly this ("an optional
+    field, unused by Voluptuous itself"); ESPHome's ``cv.Optional`` and
+    ``cv.Required`` do not forward it, so it is set after construction. Purely
+    metadata for schema-doc readers — validation behaviour is unchanged.
+    """
+    marker.description = text
+    return marker
+
+
 def _entity_schema(cls, default_name, *, poll=True):
     """One built-in entity: created always, ``name`` renames it."""
     schema = {
-        cv.GenerateID(): cv.declare_id(cls),
-        cv.Optional(CONF_NAME, default=default_name): cv.string,
+        _doc(
+            cv.GenerateID(),
+            "Entity id; set only when other automations reference this entity.",
+        ): cv.declare_id(cls),
+        _doc(
+            cv.Optional(CONF_NAME, default=default_name),
+            f"Renames the entity; the built-in default is '{default_name}'.",
+        ): cv.string,
     }
     if poll:
-        schema[cv.Optional(CONF_UPDATE_INTERVAL, default="5s")] = cv.update_interval
+        schema[
+            _doc(
+                cv.Optional(CONF_UPDATE_INTERVAL, default="5s"),
+                "How often the entity re-reads the machine state; default 5 s.",
+            )
+        ] = cv.update_interval
     return cv.Schema(schema)
 
 
@@ -116,98 +142,161 @@ def _entity_schema(cls, default_name, *, poll=True):
 # VP 0x0000; ``page`` is the follow page from docs/tasten.json, optional).
 KEYPRESS_SCHEMA = cv.Schema(
     {
-        cv.GenerateID(): cv.declare_id(DuoKeypressButton),
-        cv.Required(CONF_NAME): cv.string,
-        cv.Required("code"): cv.int_range(0, 65535),
-        cv.Optional("page"): cv.int_range(0, 299),
+        _doc(
+            cv.GenerateID(),
+            "Button id; set only when other automations reference this button.",
+        ): cv.declare_id(DuoKeypressButton),
+        _doc(cv.Required(CONF_NAME), "Button name shown in Home Assistant."): cv.string,
+        _doc(
+            cv.Required("code"),
+            "Tastencode written to VP 0x0000 — the 'wert' of the touch entry "
+            "in docs/tasten.json.",
+        ): cv.int_range(0, 65535),
+        _doc(
+            cv.Optional("page"),
+            "Follow page written after the code — the 'folgeseite' of the "
+            "touch entry; omit to write the code only.",
+        ): cv.int_range(0, 299),
     }
 )
 
 CLOCK_NUMBER_SCHEMA = cv.Schema(
     {
-        cv.GenerateID(): cv.declare_id(DuoClockNumber),
-        cv.Optional(CONF_NAME): cv.string,
+        _doc(
+            cv.GenerateID(),
+            "Number id; set only when other automations reference this number.",
+        ): cv.declare_id(DuoClockNumber),
+        _doc(
+            cv.Optional(CONF_NAME),
+            "Renames this clock number; the default is 'Uhr: <field>' "
+            "(e.g. 'Uhr: Stunde').",
+        ): cv.string,
     }
 )
 CLOCK_BUTTON_SCHEMA = cv.Schema(
     {
-        cv.GenerateID(): cv.declare_id(DuoClockButton),
-        cv.Optional(CONF_NAME, default="Uhr stellen"): cv.string,
+        _doc(
+            cv.GenerateID(),
+            "Button id; set only when other automations reference this button.",
+        ): cv.declare_id(DuoClockButton),
+        _doc(
+            cv.Optional(CONF_NAME, default="Uhr stellen"),
+            "Name of the button that writes the clock values; default "
+            "'Uhr stellen'.",
+        ): cv.string,
     }
 )
 CLOCK_SCHEMA = cv.Schema(
     {
-        cv.Optional("stunde", default={}): CLOCK_NUMBER_SCHEMA,
-        cv.Optional("minute", default={}): CLOCK_NUMBER_SCHEMA,
-        cv.Optional("tag", default={}): CLOCK_NUMBER_SCHEMA,
-        cv.Optional("monat", default={}): CLOCK_NUMBER_SCHEMA,
-        cv.Optional("jahr", default={}): CLOCK_NUMBER_SCHEMA,
-        cv.Optional("button", default={}): CLOCK_BUTTON_SCHEMA,
+        _doc(cv.Optional("stunde", default={}), "Hour (0–23) to set."): CLOCK_NUMBER_SCHEMA,
+        _doc(cv.Optional("minute", default={}), "Minute (0–59) to set."): CLOCK_NUMBER_SCHEMA,
+        _doc(cv.Optional("tag", default={}), "Day (1–31) to set."): CLOCK_NUMBER_SCHEMA,
+        _doc(cv.Optional("monat", default={}), "Month (1–12) to set."): CLOCK_NUMBER_SCHEMA,
+        _doc(cv.Optional("jahr", default={}), "Year (0–99, two digits) to set."): CLOCK_NUMBER_SCHEMA,
+        _doc(
+            cv.Optional("button", default={}),
+            "The 'Uhr stellen' button that runs the clock-set sequence with "
+            "the five numbers.",
+        ): CLOCK_BUTTON_SCHEMA,
     }
 )
 
 CONFIG_SCHEMA = cv.Schema(
     {
         # API gotcha from the probe: the component id needs cv.GenerateID().
-        cv.GenerateID(): cv.declare_id(DuoBridge),
-        cv.Required(CONF_DISPLAY_UART_ID): cv.use_id(uart.UARTComponent),
-        cv.Required(CONF_MAINBOARD_UART_ID): cv.use_id(uart.UARTComponent),
-        # Log every decoded sniffed frame (direction, VP/cmd, payload hex) at
-        # debug log level — line debugging like the Arduino bridge's USB
-        # protocol output (issue #16). Off by default; while off no frame
-        # observer is attached, so the relay path costs nothing.
-        cv.Optional(CONF_FRAME_LOG, default=False): cv.boolean,
-        # Status poll (seconds): the bridge reads VP 0x0050 itself so the
-        # machine state stays fresh; the reply is consumed by the
-        # own-request filter and decoded by the frame observer.
-        cv.Optional(CONF_STATUS_POLL_INTERVAL, default=5): cv.positive_int,
+        _doc(
+            cv.GenerateID(),
+            "Component id; exactly one duo_bridge instance owns both UART hubs.",
+        ): cv.declare_id(DuoBridge),
+        _doc(
+            cv.Required(CONF_DISPLAY_UART_ID),
+            "Id of the uart: component on the display side of the halved CN6 "
+            "line (display TXD in, mainboard RX out); claimed exclusively — "
+            "this component is its only reader and writer.",
+        ): cv.use_id(uart.UARTComponent),
+        _doc(
+            cv.Required(CONF_MAINBOARD_UART_ID),
+            "Id of the uart: component on the mainboard side of the halved "
+            "CN6 line (mainboard TX in, display RXD out); claimed exclusively "
+            "— this component is its only reader and writer.",
+        ): cv.use_id(uart.UARTComponent),
+        _doc(
+            cv.Optional(CONF_FRAME_LOG, default=False),
+            "Log every decoded sniffed frame (direction, VP/cmd, payload hex) "
+            "at debug log level — line debugging like the Arduino bridge's USB "
+            "protocol output (issue #16). Off by default; while off no frame "
+            "observer is attached, so the relay path costs nothing.",
+        ): cv.boolean,
+        _doc(
+            cv.Optional(CONF_STATUS_POLL_INTERVAL, default=5),
+            "Seconds between the bridge's own VP 0x0050 status polls that keep "
+            "the machine state fresh; the replies are consumed by the "
+            "own-request filter and decoded by the frame observer.",
+        ): cv.positive_int,
         # Machine-state entities (issue #15), each renamable, all created
         # out of the box with German default names and device classes.
-        cv.Optional(CONF_KAFFEE, default={}): _entity_schema(
-            DuoValueSensor, "Kaffeekessel"
-        ),
-        cv.Optional(CONF_SERVICE, default={}): _entity_schema(
-            DuoValueSensor, "Servicekessel"
-        ),
-        cv.Optional(CONF_DRUCK_PUMPE, default={}): _entity_schema(
-            DuoValueSensor, "Pumpendruck"
-        ),
-        cv.Optional(CONF_DRUCK_KESSEL, default={}): _entity_schema(
-            DuoValueSensor, "Druck Servicekessel"
-        ),
-        cv.Optional(CONF_BEZUEGE, default={}): _entity_schema(
-            DuoValueSensor, "Bezüge Maschine"
-        ),
-        cv.Optional(CONF_LETZTER_BEZUG, default={}): _entity_schema(
-            DuoValueSensor, "Letzter Bezug"
-        ),
-        cv.Optional(CONF_ZUSTAND, default={}): _entity_schema(
-            DuoValueTextSensor, "Zustand"
-        ),
-        cv.Optional(CONF_ALARM_TEXT, default={}): _entity_schema(
-            DuoValueTextSensor, "Alarmtext"
-        ),
-        cv.Optional(CONF_ALARM, default={}): _entity_schema(
-            DuoValueBinarySensor, "Alarm"
-        ),
-        cv.Optional(CONF_BEREIT, default={}): _entity_schema(
-            DuoValueBinarySensor, "Bereit"
-        ),
-        cv.Optional(CONF_BEZUG, default={}): _entity_schema(
-            DuoValueBinarySensor, "Bezug läuft"
-        ),
-        cv.Optional(CONF_MASCHINE, default={}): _entity_schema(
-            DuoMachineSwitch, "Maschine", poll=False
-        ),
-        # Tastencode injection buttons from the touch configuration
-        # (docs/tasten.json): name, code (written to VP 0x0000), optional
-        # follow page. Empty by default — the on/off switch covers the
-        # start/standby codes.
-        cv.Optional(CONF_KEYPRESSES, default=[]): cv.ensure_list(KEYPRESS_SCHEMA),
-        # Clock settable from HA: five numbers + "Uhr stellen" button run
-        # the display's "Datum und Uhrzeit" sequence (code 23 -> page x57 ->
-        # VP 0x002E -> OK).
-        cv.Optional("clock", default={}): CLOCK_SCHEMA,
+        _doc(
+            cv.Optional(CONF_KAFFEE, default={}),
+            "Kaffee boiler temperature in °C (sensor, device class temperature).",
+        ): _entity_schema(DuoValueSensor, "Kaffeekessel"),
+        _doc(
+            cv.Optional(CONF_SERVICE, default={}),
+            "Service boiler temperature in °C (sensor, device class temperature).",
+        ): _entity_schema(DuoValueSensor, "Servicekessel"),
+        _doc(
+            cv.Optional(CONF_DRUCK_PUMPE, default={}),
+            "Pump pressure in bar (sensor, device class pressure).",
+        ): _entity_schema(DuoValueSensor, "Pumpendruck"),
+        _doc(
+            cv.Optional(CONF_DRUCK_KESSEL, default={}),
+            "Service boiler pressure in bar (sensor, device class pressure).",
+        ): _entity_schema(DuoValueSensor, "Druck Servicekessel"),
+        _doc(
+            cv.Optional(CONF_BEZUEGE, default={}),
+            "Total shots drawn by the machine (total-increasing sensor).",
+        ): _entity_schema(DuoValueSensor, "Bezüge Maschine"),
+        _doc(
+            cv.Optional(CONF_LETZTER_BEZUG, default={}),
+            "Duration of the last shot in seconds (sensor, device class duration).",
+        ): _entity_schema(DuoValueSensor, "Letzter Bezug"),
+        _doc(
+            cv.Optional(CONF_ZUSTAND, default={}),
+            "Machine state as text from the VP 0x0050 status block (text sensor).",
+        ): _entity_schema(DuoValueTextSensor, "Zustand"),
+        _doc(
+            cv.Optional(CONF_ALARM_TEXT, default={}),
+            "Machine alarm message as text, e.g. 'Bitte Tank füllen' (text sensor).",
+        ): _entity_schema(DuoValueTextSensor, "Alarmtext"),
+        _doc(
+            cv.Optional(CONF_ALARM, default={}),
+            "Alarm active (binary sensor, device class problem).",
+        ): _entity_schema(DuoValueBinarySensor, "Alarm"),
+        _doc(
+            cv.Optional(CONF_BEREIT, default={}),
+            "Machine ready — brew temperature reached (binary sensor).",
+        ): _entity_schema(DuoValueBinarySensor, "Bereit"),
+        _doc(
+            cv.Optional(CONF_BEZUG, default={}),
+            "A shot is being drawn right now (binary sensor, device class running).",
+        ): _entity_schema(DuoValueBinarySensor, "Bezug läuft"),
+        _doc(
+            cv.Optional(CONF_MASCHINE, default={}),
+            "Machine on/off switch; toggling injects the display's start/standby "
+            "keypress codes (Tastencode 1/0 plus the Start-/Standby page).",
+        ): _entity_schema(DuoMachineSwitch, "Maschine", poll=False),
+        _doc(
+            cv.Optional(CONF_KEYPRESSES, default=[]),
+            "Tastencode injection buttons from the touch configuration "
+            "(docs/tasten.json): each writes code to VP 0x0000 and optionally "
+            "follows with page. Empty by default — the maschine switch covers "
+            "the start/standby codes.",
+        ): cv.ensure_list(KEYPRESS_SCHEMA),
+        _doc(
+            cv.Optional("clock", default={}),
+            "Clock settable from HA: five numbers (stunde, minute, tag, monat, "
+            "jahr) plus the 'Uhr stellen' button run the display's 'Datum und "
+            "Uhrzeit' sequence (code 23 -> page x57 -> VP 0x002E -> OK).",
+        ): CLOCK_SCHEMA,
     }
 )
 
