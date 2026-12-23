@@ -1,55 +1,60 @@
-# duo_bridge — Bezzera Duo bus bridge (ESPHome external component)
+<p align="right"><b>Deutsch</b> · <a href="README.en.md">English</a></p>
 
-One ESPHome component that owns **both UART hubs of the halved CN6 line** of a
-Bezzera Duo / Matrix (display side + mainboard side) and mirrors the Arduino
-bridge's `pump()`:
+# duo_bridge — Bezzera-Duo-Busbrücke (ESPHome-External-Component)
 
-- **transparent relay** in both directions — the mainboard stays master of the
-  Mini DGUS line, the physical display keeps working unchanged;
-- **frame sniffing** — every frame is decoded (header repair, length, command);
-  `frame_log: true` logs each one at debug level, like the Arduino bridge's USB
-  protocol output;
-- **mode-0 injection** — keypress (Tastencode VP `0x0000`), page, and register
-  writes (clock VP `0x002E`), queued with the Arduino `ablauf` delays;
-- **own-request filtering** — the bridge's own status polls never reach the
-  mainboard;
-- **native ESPHome entities** — machine state (boiler temperatures, pressures,
-  shot counter, state/alarm texts, on/off) as `sensor`/`text_sensor`/
-  `binary_sensor`/`switch`, decoded from the sniffed VP `0x0050` status block
-  and kept fresh by a status poll; **events** `on_shot_done`/`on_ready` for
-  HA-side notification wiring. No firmware UI: dashboards, automations and
-  notifications live in Home Assistant.
+Eine ESPHome-Component, die **beide UART-Hubs der geteilten CN6-Leitung**
+einer Bezzera Duo / Matrix (Display-Seite + Mainboard-Seite) besitzt und das
+`pump()` der Arduino-Bridge nachbildet:
 
-## Requirements
+- **transparentes Relay** in beide Richtungen — das Mainboard bleibt der Chef
+  der Mini-DGUS-Leitung, das physische Display funktioniert unverändert weiter;
+- **Rahmen-Sniffing** — jeder Rahmen wird dekodiert (Kopf-Reparatur, Länge,
+  Kommando); `frame_log: true` loggt jeden auf Debug-Ebene, wie die
+  USB-Protokoll-Ausgabe der Arduino-Bridge;
+- **Mode-0-Injektion** — Tastencode (VP `0x0000`), Seite und Register-Writes
+  (Uhr-VP `0x002E`), eingereiht mit den `ablauf`-Delays der Arduino-Bridge;
+- **Own-Request-Filterung** — die eigenen Status-Polls der Bridge erreichen
+  das Mainboard nie;
+- **native ESPHome-Entities** — Maschinenzustand (Kesseltemperaturen, Drücke,
+  Bezugszähler, Zustands-/Alarm-Texte, An/Aus) als `sensor`/`text_sensor`/
+  `binary_sensor`/`switch`, dekodiert aus dem gesnifferten Statusblock VP
+  `0x0050` und per Status-Poll frisch gehalten; **Events**
+  `on_shot_done`/`on_ready` für die Benachrichtigungs-Verdrahtung in HA. Kein
+  Firmware-UI: Dashboards, Automatisierungen und Benachrichtigungen leben in
+  Home Assistant.
 
-- **ESPHome ≥ 2026.12.0** (floor: the component uses `PayloadLengthU16BE` and
-  `uart.claim_exclusive`; validated on 2026.12.2). Set
-  `esphome: min_version: "2026.12.0"` in your config.
-- An ESP32 board with two free UARTs — no ESPHome board entries exist for the
-  reference boards; use a generic board + `variant` + the manual pins below.
+## Voraussetzungen
+
+- **ESPHome ≥ 2026.12.0** (Untergrenze: die Component nutzt
+  `PayloadLengthU16BE` und `uart.claim_exclusive`; validiert auf 2026.12.2).
+  In der eigenen Konfiguration `esphome: min_version: "2026.12.0"` setzen.
+- Ein ESP32-Board mit zwei freien UARTs — für die Referenz-Boards gibt es
+  keine ESPHome-Board-Einträge; generisches Board + `variant` + die manuellen
+  Pins unten verwenden.
 
 ## Installation
 
-Add the component from GitHub with a **pinned tag** and `refresh: never`, so
-the component ref and the ESPHome version are both pinned and the build is
-reproducible (no clone needed):
+Die Component von GitHub mit **gepinntem Tag** und `refresh: never` einbinden,
+damit Component-Ref und ESPHome-Version beide gepinnt sind und der Build
+reproduzierbar bleibt (kein Klonen nötig):
 
 ```yaml
 external_components:
-  - source: github://hcrohland/bezzera-duo-protocol@<tag>   # replace <tag> with the release you pin
+  - source: github://hcrohland/bezzera-duo-protocol@<tag>   # <tag> durch den gepinnten Release ersetzen
     components: [duo_bridge]
     refresh: never
 ```
 
-`components: [duo_bridge]` pulls in only this component; `refresh: never`
-stops ESPHome re-fetching the ref on every build.
+`components: [duo_bridge]` zieht nur diese Component hinein; `refresh: never`
+verhindert, dass ESPHome die Ref bei jedem Build neu holt.
 
-## Minimal configuration (AtomS3 Lite wiring)
+## Minimal-Konfiguration (AtomS3-Lite-Verdrahtung)
 
-Complete, copy-pasteable config for the AtomS3 Lite (swap the pins for your
-board per the tables below). The empty platform sections are required — the
-component's entities register on them. Every entity exists out of the box with
-its German default name; rename via e.g. `kaffee_temp: {name: ...}`.
+Vollständige, kopierbare Konfiguration für die AtomS3 Lite (Pins pro Board
+nach den Tabellen unten tauschen). Die leeren Plattform-Abschnitte sind
+erforderlich — die Entities der Component registrieren sich auf ihnen. Jede
+Entity existiert out of the box mit deutschem Standardnamen; umbenennen z. B.
+via `kaffee_temp: {name: ...}`.
 
 ```yaml
 esphome:
@@ -63,13 +68,14 @@ esp32:
   flash_size: 8MB
 
 external_components:
-  - source: github://hcrohland/bezzera-duo-protocol@<tag>   # replace <tag> with the release you pin
+  - source: github://hcrohland/bezzera-duo-protocol@<tag>   # <tag> durch den gepinnten Release ersetzen
     components: [duo_bridge]
     refresh: never
 
-# One duo_bridge instance owns both hubs — no YAML byte-routing. Buffer sizes
-# per the feasibility research: rx 512–1024; tx_buffer_size must be set
-# (>=256) or >=128-byte writes block the loop.
+# Eine duo_bridge-Instanz besitzt beide Hubs — kein YAML-Byte-Routing.
+# Puffergrößen nach der Machbarkeits-Recherche: rx 512–1024;
+# tx_buffer_size muss gesetzt sein (>=256), sonst blockiert ein Write
+# ab >=128 Bytes die Schleife.
 uart:
   - id: uart_display
     rx_pin: 5
@@ -87,7 +93,7 @@ uart:
 duo_bridge:
   display_uart_id: uart_display
   mainboard_uart_id: uart_mainboard
-  frame_log: true          # optional: debug-log every decoded frame
+  frame_log: true          # optional: jeden dekodierten Rahmen debug-gen loggen
 
 sensor:
 
@@ -104,129 +110,134 @@ number:
 logger:
 ```
 
-Add your own `wifi:`/`ethernet:` + `api:` blocks as usual.
+Die eigenen `wifi:`/`ethernet:`- + `api:`-Blöcke wie üblich ergänzen.
 
-## Pin tables per board
+## Pin-Tabellen pro Board
 
-Wiring is the halved CN6 line (cf. `bridge/duo_bridge/duo_bridge.ino`): the
-display TXD (yellow, 3.3 V) and the bridge share one UART; the mainboard TX
-(white, 4.8 V) **needs a level divider** into the bridge's second UART. The
-reference YAMLs in this directory are the source of truth for the pins; the
-tables below match them.
+Die Verdrahtung ist die geteilte CN6-Leitung (vgl.
+`bridge/duo_bridge/duo_bridge.ino`): Display-TXD (gelb, 3,3 V) und Bridge
+teilen sich ein UART; der Mainboard-TX (weiß, 4,8 V) **braucht einen
+Pegelteiler** in das zweite UART der Bridge. Die Referenz-YAMLs in diesem
+Verzeichnis sind die Quelle der Wahrheit für die Pins; die Tabellen unten
+stimmen damit überein.
 
 ### M5Stack AtomS3 Lite — [`atom-s3-lite.yaml`](atom-s3-lite.yaml)
 
-Generic `esp32-s3-devkitc-1` + `variant: esp32s3` + `flash_size: 8MB`. Free
-GPIOs: G5–G8, G38, G39.
+Generisches `esp32-s3-devkitc-1` + `variant: esp32s3` + `flash_size: 8MB`.
+Freie GPIOs: G5–G8, G38, G39.
 
-| UART | Pin | Direction | Signal |
+| UART | Pin | Richtung | Signal |
 |---|---|---|---|
-| `uart_display` | GPIO5 (`rx_pin`) | display → bridge | display TXD (yellow, 3.3 V) |
-| `uart_display` | GPIO6 (`tx_pin`) | bridge → mainboard | to mainboard RX |
-| `uart_mainboard` | GPIO7 (`rx_pin`) | mainboard → bridge | mainboard TX (white, 4.8 V — divider required) |
-| `uart_mainboard` | GPIO8 (`tx_pin`) | bridge → display | to display RXD |
+| `uart_display` | GPIO5 (`rx_pin`) | Display → Bridge | Display-TXD (gelb, 3,3 V) |
+| `uart_display` | GPIO6 (`tx_pin`) | Bridge → Mainboard | zum Mainboard-RX |
+| `uart_mainboard` | GPIO7 (`rx_pin`) | Mainboard → Bridge | Mainboard-TX (weiß, 4,8 V — Teiler nötig) |
+| `uart_mainboard` | GPIO8 (`tx_pin`) | Bridge → Display | zum Display-RXD |
 
 ### M5Stack NanoC6 — [`nanoc6.yaml`](nanoc6.yaml)
 
-Generic `esp32-c6-devkitc-1` + `variant: esp32c6` + `flash_size: 4MB`. Free
-non-strapping GPIOs (schematic-verified): G0, G6, G14, G18, G21, G22, G23;
-G0, G6, G23 stay free after wiring. The logger defaults to USB_SERIAL_JTAG
-(USB pins 12/13), so it needs no UART — the hardware UARTs pick any two GPIOs
-via the GPIO matrix.
+Generisches `esp32-c6-devkitc-1` + `variant: esp32c6` + `flash_size: 4MB`.
+Freie Nicht-Strapping-GPIOs (schemaseitig verifiziert): G0, G6, G14, G18, G21,
+G22, G23; G0, G6, G23 bleiben nach der Verdrahtung frei. Der Logger nutzt
+standardmäßig USB_SERIAL_JTAG (USB-Pins 12/13) und braucht daher kein UART —
+die Hardware-UARTs wählen beliebige zwei GPIOs über die GPIO-Matrix.
 
-| UART | Pin | Direction | Signal |
+| UART | Pin | Richtung | Signal |
 |---|---|---|---|
-| `uart_display` | GPIO18 (`rx_pin`) | display → bridge | display TXD (yellow, 3.3 V) |
-| `uart_display` | GPIO14 (`tx_pin`) | bridge → mainboard | to mainboard RX |
-| `uart_mainboard` | GPIO22 (`rx_pin`) | mainboard → bridge | mainboard TX (white, 4.8 V — divider required) |
-| `uart_mainboard` | GPIO21 (`tx_pin`) | bridge → display | to display RXD |
+| `uart_display` | GPIO18 (`rx_pin`) | Display → Bridge | Display-TXD (gelb, 3,3 V) |
+| `uart_display` | GPIO14 (`tx_pin`) | Bridge → Mainboard | zum Mainboard-RX |
+| `uart_mainboard` | GPIO22 (`rx_pin`) | Mainboard → Bridge | Mainboard-TX (weiß, 4,8 V — Teiler nötig) |
+| `uart_mainboard` | GPIO21 (`tx_pin`) | Bridge → Display | zum Display-RXD |
 
-Network side is Wi-Fi (no Ethernet on the C6).
+Netzwerkseite ist Wi-Fi (kein Ethernet am C6).
 
 ### Waveshare ESP32-S3-ETH — [`waveshare-s3-eth.yaml`](waveshare-s3-eth.yaml)
 
-Generic `esp32-s3-devkitc-1` + `variant: esp32s3` + `flash_size: 16MB`. Same
-GPIO numbers as the classic ESP32 build ([`docs/pinbelegung.en.md`](../../docs/pinbelegung.en.md)).
-The W5500 keeps GPIO9–14 (SPI + CS/IRQ/RST) and the LED GPIO21, so the UART
-pins never collide. Ethernet first, Wi-Fi as fallback (`network: priority:` is
-required with both stations configured).
+Generisches `esp32-s3-devkitc-1` + `variant: esp32s3` + `flash_size: 16MB`.
+Dieselben GPIO-Nummern wie beim klassischen ESP32-Build
+([`docs/pinbelegung.md`](../../docs/pinbelegung.md)). Der W5500 behält
+GPIO9–14 (SPI + CS/IRQ/RST) und die LED GPIO21, damit die UART-Pins nie
+kollidieren. Ethernet zuerst, Wi-Fi als Fallback (`network: priority:` ist mit
+beiden Stations erforderlich).
 
-| UART | Pin | Direction | Signal |
+| UART | Pin | Richtung | Signal |
 |---|---|---|---|
-| `uart_display` | GPIO15 (`rx_pin`) | display → bridge | display TXD (yellow, 3.3 V) |
-| `uart_display` | GPIO16 (`tx_pin`) | bridge → mainboard | to mainboard |
-| `uart_mainboard` | GPIO17 (`rx_pin`) | mainboard → bridge | mainboard TX (white, 4.8 V — 10 kΩ series + 20 kΩ to GND divider) |
-| `uart_mainboard` | GPIO18 (`tx_pin`) | bridge → display | to display RXD |
+| `uart_display` | GPIO15 (`rx_pin`) | Display → Bridge | Display-TXD (gelb, 3,3 V) |
+| `uart_display` | GPIO16 (`tx_pin`) | Bridge → Mainboard | zum Mainboard |
+| `uart_mainboard` | GPIO17 (`rx_pin`) | Mainboard → Bridge | Mainboard-TX (weiß, 4,8 V — Teiler 10 kΩ series + 20 kΩ nach GND) |
+| `uart_mainboard` | GPIO18 (`tx_pin`) | Bridge → Display | zum Display-RXD |
 
-## Option reference
+## Optionen-Referenz
 
-Every option carries a doc string in the schema (`Marker.description`, see
-`_doc` in `__init__.py`) for schema-doc readers.
+Jede Option trägt einen Doc-String im Schema (`Marker.description`, siehe
+`_doc` in `__init__.py`) für Schema-Doc-Leser.
 
-| Option | Req. | Default | Description |
+| Option | Pflicht | Default | Beschreibung |
 |---|---|---|---|
-| `id` | no | auto | Component id; exactly one `duo_bridge` instance owns both UART hubs. |
-| `display_uart_id` | **yes** | — | `uart:` id on the display side of the halved CN6 line; claimed exclusively. |
-| `mainboard_uart_id` | **yes** | — | `uart:` id on the mainboard side; claimed exclusively. |
-| `frame_log` | no | `false` | Debug-log every decoded sniffed frame (direction, VP/cmd, payload hex). |
-| `status_poll_interval` | no | `5` | Seconds between the bridge's own VP `0x0050` status polls. |
-| `on_shot_done` | no | — | Trigger fired when a shot ends (automations, e.g. HA notify). |
-| `on_ready` | no | — | Trigger fired when the machine reaches brew temperature (automations). |
+| `id` | nein | auto | Component-ID; genau eine `duo_bridge`-Instanz besitzt beide UART-Hubs. |
+| `display_uart_id` | **ja** | — | `uart:`-id auf der Display-Seite der geteilten CN6-Leitung; exklusiv beansprucht. |
+| `mainboard_uart_id` | **ja** | — | `uart:`-id auf der Mainboard-Seite; exklusiv beansprucht. |
+| `frame_log` | nein | `false` | Jeden dekodierten gesnifferten Rahmen debug-gen loggen (Richtung, VP/Kommando, Nutzdaten hex). |
+| `status_poll_interval` | nein | `5` | Sekunden zwischen den eigenen Status-Polls der Bridge auf VP `0x0050`. |
+| `on_shot_done` | nein | — | Trigger, der feuert, wenn ein Bezug endet (Automatisierungen, z. B. HA-Benachrichtigung). |
+| `on_ready` | nein | — | Trigger, der feuert, wenn die Maschine Brühtemperatur erreicht (Automatisierungen). |
 
-### Machine-state entities
+### Maschinenzustands-Entities
 
-Each key creates its entity out of the box (German default name, device class,
-icon); `name` renames it. The polling entities also take `update_interval`
-(default `5s`) for how often they re-read the machine state; `maschine` has no
-`update_interval` (its state follows the line).
+Jeder Schlüssel erzeugt seine Entity out of the box (deutscher Standardname,
+Device-Klasse, Icon); `name` benennt sie um. Die pollenden Entities nehmen
+zusätzlich `update_interval` (Default `5s`) für die Nachlese-Periode des
+Maschinenzustands; `maschine` hat kein `update_interval` (sein Zustand folgt
+der Leitung).
 
-| Key | Entity | Default name | Value |
+| Schlüssel | Entity | Standardname | Wert |
 |---|---|---|---|
-| `kaffee_temp` | sensor (temperature) | Kaffeekessel | °C |
-| `service_temp` | sensor (temperature) | Servicekessel | °C |
-| `druck_pumpe` | sensor (pressure) | Pumpendruck | bar |
-| `druck_kessel` | sensor (pressure) | Druck Servicekessel | bar |
-| `bezuege` | sensor (total increasing) | Bezüge Maschine | shot count |
-| `letzter_bezug` | sensor (duration) | Letzter Bezug | s |
-| `zustand` | text_sensor | Zustand | machine state text |
-| `alarm_text` | text_sensor | Alarmtext | e.g. "Bitte Tank füllen" |
-| `alarm` | binary_sensor (problem) | Alarm | alarm active |
-| `bereit` | binary_sensor | Bereit | brew temperature reached |
-| `bezug_laeuft` | binary_sensor (running) | Bezug läuft | shot in progress |
-| `maschine` | switch | Maschine | on/off; toggling injects the start/standby codes (Tastencode 1/0 + page) |
+| `kaffee_temp` | sensor (Temperatur) | Kaffeekessel | °C |
+| `service_temp` | sensor (Temperatur) | Servicekessel | °C |
+| `druck_pumpe` | sensor (Druck) | Pumpendruck | bar |
+| `druck_kessel` | sensor (Druck) | Druck Servicekessel | bar |
+| `bezuege` | sensor (total increasing) | Bezüge Maschine | Bezugszähler |
+| `letzter_bezug` | sensor (Dauer) | Letzter Bezug | s |
+| `zustand` | text_sensor | Zustand | Maschinenzustands-Text |
+| `alarm_text` | text_sensor | Alarmtext | z. B. „Bitte Tank füllen“ |
+| `alarm` | binary_sensor (problem) | Alarm | Alarm aktiv |
+| `bereit` | binary_sensor | Bereit | Brühtemperatur erreicht |
+| `bezug_laeuft` | binary_sensor (running) | Bezug läuft | Bezug läuft |
+| `maschine` | switch | Maschine | An/Aus; Umschalten injiziert die Start/Standby-Codes (Tastencode 1/0 + Seite) |
 
-### Deferred: the scale entities (Brew by Weight)
+### Zurückgestellt: die Waagen-Entities (Brew by Weight)
 
-The Arduino `ha_mqtt.h` layer exposes further entities that are conditional on
-scale hardware: `gewicht`, `durchfluss`, `letzter_g`, `letzter_s`, `bezuege`
-(scale-tracked shot count), `ziel`, `tara`, the `waage` diagnostic text — plus
-the `stopp` button (GPIO pulse to the volumetric stop input, used to stop a
-shot at target weight). None of them are in this port, **by verdict, not by
-omission**: the [port verdict (issue #7)](https://github.com/hcrohland/bezzera-duo-protocol/issues/7)
-rules scales out of the firmware ("rides HA's Bluetooth stack instead";
-[ADR 0001](../../docs/adr/0001-esphome-port-go.md)), and the
-Arduino bridge's only scale sources are BLE and WLAN polling/push — there is
-no wired-scale path to map. `bezuege_maschine` (the Technikmenue total, VP
-`0x0082`) is **not** scale-dependent and is ported (`bezuege` key above).
-The `stopp` button exists only for the scale workflow's auto-stop; it has no
-bus VP mapping and would need a new output-pin mechanism — deferred with the
-scale set. Wire scales in HA instead (Bluetooth proxy / side board); the
-machine-side values arrive as HA entities from there.
+Die Arduino-Schicht `ha_mqtt.h` stellt weitere Entities bereit, die von
+Waagen-Hardware abhängig sind: `gewicht`, `durchfluss`, `letzter_g`,
+`letzter_s`, `bezuege` (waagen-erfasster Bezugszähler), `ziel`, `tara`, den
+Diagnose-Text `waage` — plus den `stopp`-Button (GPIO-Impuls am
+volumetrischen Stopp-Eingang, um einen Bezug bei Zielgewicht zu stoppen).
+Keine davon ist in diesem Port, **per Verdikt, nicht per Versäumnis**: Das
+[Port-Verdikt (Issue #7)](https://github.com/hcrohland/bezzera-duo-protocol/issues/7)
+stellt Waagen aus der Firmware aus („läuft stattdessen über HAs Bluetooth-Stack“;
+[ADR 0001](../../docs/adr/0001-esphome-port-go.md)), und die einzigen
+Waagen-Quellen der Arduino-Bridge sind BLE- und WLAN-Polling/Push — es gibt
+keinen verdrahteten Waagen-Pfad zum Abbilden. `bezuege_maschine` (der
+Technikmenü-Gesamtwert, VP `0x0082`) ist **nicht** waagenabhängig und ist
+portiert (`bezuege`-Schlüssel oben). Der `stopp`-Button existiert nur für den
+Auto-Stopp im Waagen-Workflow; er hat keine Bus-VP-Zuordnung und bräuchte einen
+neuen Ausgangsbinne-Mechanismus — zurückgestellt mit dem Waagen-Set. Waagen
+stattdessen in HA anbinden (Bluetooth-Proxy / Sideboard); die maschinenseitigen
+Werte kommen von dort als HA-Entities herein.
 
-### `keypresses` (optional list)
+### `keypresses` (optionale Liste)
 
-Tastencode injection buttons from the touch configuration. Each entry:
+Tastencode-Injektions-Buttons aus der Touch-Konfiguration. Jeder Eintrag:
 
-| Key | Req. | Description |
+| Schlüssel | Pflicht | Beschreibung |
 |---|---|---|
-| `name` | **yes** | Button name. |
-| `code` | **yes** | Tastencode written to VP `0x0000` (0–65535). |
-| `page` | no | Follow page written after the code (0–299); omit to write the code only. |
+| `name` | **ja** | Button-Name. |
+| `code` | **ja** | In VP `0x0000` geschriebener Tastencode (0–65535). |
+| `page` | nein | Folgeseite, die nach dem Code geschrieben wird (0–299); weglassen, um nur den Code zu schreiben. |
 
-**Code source:** [`docs/tasten.json`](../../docs/tasten.json) — the touch
-configuration read from the display flash. Entries with
-`"funktion": "Tastencode"` carry the code as `wert` (VP `0x0000`) and the
-follow page as `folgeseite`. Example (Spülung, code 8, page 108):
+**Code-Quelle:** [`docs/tasten.json`](../../docs/tasten.json) — die
+Touch-Konfiguration aus dem Display-Flash. Einträge mit
+`"funktion": "Tastencode"` tragen den Code als `wert` (VP `0x0000`) und die
+Folgeseite als `folgeseite`. Beispiel (Spülung, Code 8, Seite 108):
 
 ```yaml
 duo_bridge:
@@ -238,48 +249,50 @@ duo_bridge:
 
 ### `clock` (optional)
 
-Clock settable from Home Assistant: five numbers (`stunde` 0–23, `minute`
-0–59, `tag` 1–31, `monat` 1–12, `jahr` 0–99) plus the **Uhr stellen** button,
-which runs the display's "Datum und Uhrzeit" sequence (code 23 → page x57 →
-VP `0x002E` → OK). Rename via e.g. `clock: {stunde: {name: ...}}`.
+Uhr, die von Home Assistant gestellt werden kann: fünf Zahlen (`stunde` 0–23,
+`minute` 0–59, `tag` 1–31, `monat` 1–12, `jahr` 0–99) plus der **Uhr stellen**
+einen Button, der die „Datum und Uhrzeit“-Sequenz des Displays ausführt
+(Code 23 → Seite x57 → VP `0x002E` → OK). Umbenennen z. B. via
+`clock: {stunde: {name: ...}}`.
 
 ### Events: `on_shot_done` / `on_ready`
 
-Component triggers fired **once per state transition** (spec user story 22 —
-parity with the Arduino bridge's `ereignis` MQTT topic):
+Component-Trigger, die **einmal pro Zustandsübergang** feuern (Spec-User-Story
+22 — Parität zum MQTT-Topic `ereignis` der Arduino-Bridge):
 
-| Trigger | Fires when | Arduino `ereignis` value |
+| Trigger | Feuert, wenn | Arduino-`ereignis`-Wert |
 |---|---|---|
-| `on_shot_done` | a shot ends (Ausgabe page x06 left > 1.5 s) | `bezug_fertig` |
-| `on_ready` | the machine holds brew temperature for 60 s | `bereit` state |
+| `on_shot_done` | ein Bezug endet (Ausgabe-Seite x06 > 1,5 s leer) | `bezug_fertig` |
+| `on_ready` | die Maschine 60 s lang Brühtemperatur hält | `bereit`-Zustand |
 
-The firmware only detects; wiring lives in Home Assistant (the component is
-`event:`-platform-free by design — 2026.12 exposes component events as
-triggers):
+Die Firmware erkennt nur; die Verdrahtung lebt in Home Assistant (die Component
+ist by design ohne `event:`-Plattform — 2026.12 stellt Component-Events als
+Trigger bereit):
 
 ```yaml
 duo_bridge:
   on_shot_done:
     - homeassistant.event:
-        event: esphome.duo_shot_done   # then: HA automation -> ntfy/Telegram
+        event: esphome.duo_shot_done   # dann: HA-Automatisierung -> ntfy/Telegram
   on_ready:
     - notify:
         - platform: ntfy
           message: "Duo is ready"
 ```
 
-`bezug_start` and `ziel_erreicht` are not fired: both are scale/flow-based
-(Brew by Weight) and deferred with the scale entity set (see below).
+`bezug_start` und `ziel_erreicht` feuern nicht: beide sind waagen-/
+durchflussbasiert (Brew by Weight) und mit dem Waagen-Entity-Set zurückgestellt
+(siehe oben).
 
-## Validate
+## Validieren
 
-From the repo root (component consumed locally):
+Vom Repo-Root (Component lokal eingebunden):
 
 ```sh
 esphome config components/duo_bridge/atom-s3-lite.yaml
 ```
 
-The three reference YAMLs pass `esphome config` **and** `esphome compile` in
-CI (`.github/workflows/yamls.yml`; config gate: `tests/validate-yamls.sh`,
-which skips locally without an ESPHome binary; compile needs the ESP-IDF
-toolchain, so it is a CI-only job).
+Die drei Referenz-YAMLs bestehen `esphome config` **und** `esphome compile` in
+CI (`.github/workflows/yamls.yml`; Config-Gate: `tests/validate-yamls.sh`, das
+lokal ohne ESPHome-Binary übersprungen wird; Compile braucht die ESP-IDF-
+Toolchain und ist daher ein CI-only-Job).
