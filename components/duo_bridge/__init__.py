@@ -45,8 +45,6 @@ from esphome.const import (
     DEVICE_CLASS_TEMPERATURE,
     ICON_COUNTER,
     ICON_POWER,
-    STATE_CLASS_MEASUREMENT,
-    STATE_CLASS_TOTAL_INCREASING,
     UNIT_CELSIUS,
     UNIT_SECOND,
 )
@@ -95,30 +93,40 @@ CONF_LETZTER_BEZUG = "letzter_bezug"
 # One entry per polling value entity (review #9 — a new value is one entry
 # here plus the C++ enum member and its publish case, no parallel map to keep
 # in sync): conf key, DuoValue suffix (DUO_VALUE_<upper>), default name,
-# entity kind, schema doc, entity kwargs.
+# entity kind, schema doc, entity kwargs. state_class kwargs are the
+# sensor.StateClasses enum objects, not the esphome.const strings: the
+# kwargs are merged into the (already validated) config in to_code, bypassing
+# validate_state_class, and codegen emits the value verbatim into
+# set_state_class(StateClass) — a raw string would not compile.
 _VALUE_ENTITIES = (
     (CONF_KAFFEE, "kaffee", "Kaffeekessel", "sensor",
      "Kaffee boiler temperature in °C (sensor, device class temperature).",
-     {"device_class": DEVICE_CLASS_TEMPERATURE, "state_class": STATE_CLASS_MEASUREMENT,
+     {"device_class": DEVICE_CLASS_TEMPERATURE,
+      "state_class": sensor.StateClasses.STATE_CLASS_MEASUREMENT,
       "unit_of_measurement": UNIT_CELSIUS, "accuracy_decimals": 0}),
     (CONF_SERVICE, "service", "Servicekessel", "sensor",
      "Service boiler temperature in °C (sensor, device class temperature).",
-     {"device_class": DEVICE_CLASS_TEMPERATURE, "state_class": STATE_CLASS_MEASUREMENT,
+     {"device_class": DEVICE_CLASS_TEMPERATURE,
+      "state_class": sensor.StateClasses.STATE_CLASS_MEASUREMENT,
       "unit_of_measurement": UNIT_CELSIUS, "accuracy_decimals": 0}),
     (CONF_DRUCK_PUMPE, "druck_pumpe", "Pumpendruck", "sensor",
      "Pump pressure in bar (sensor, device class pressure).",
-     {"device_class": DEVICE_CLASS_PRESSURE, "state_class": STATE_CLASS_MEASUREMENT,
+     {"device_class": DEVICE_CLASS_PRESSURE,
+      "state_class": sensor.StateClasses.STATE_CLASS_MEASUREMENT,
       "unit_of_measurement": "bar", "icon": "hass:gauge"}),
     (CONF_DRUCK_KESSEL, "druck_kessel", "Druck Servicekessel", "sensor",
      "Service boiler pressure in bar (sensor, device class pressure).",
-     {"device_class": DEVICE_CLASS_PRESSURE, "state_class": STATE_CLASS_MEASUREMENT,
+     {"device_class": DEVICE_CLASS_PRESSURE,
+      "state_class": sensor.StateClasses.STATE_CLASS_MEASUREMENT,
       "unit_of_measurement": "bar", "icon": "hass:gauge"}),
     (CONF_BEZUEGE, "bezuege", "Bezüge Maschine", "sensor",
      "Total shots drawn by the machine (total-increasing sensor).",
-     {"state_class": STATE_CLASS_TOTAL_INCREASING, "icon": ICON_COUNTER}),
+     {"state_class": sensor.StateClasses.STATE_CLASS_TOTAL_INCREASING,
+      "icon": ICON_COUNTER}),
     (CONF_LETZTER_BEZUG, "letzter_dauer", "Letzter Bezug", "sensor",
      "Duration of the last shot in seconds (sensor, device class duration).",
-     {"device_class": DEVICE_CLASS_DURATION, "state_class": STATE_CLASS_MEASUREMENT,
+     {"device_class": DEVICE_CLASS_DURATION,
+      "state_class": sensor.StateClasses.STATE_CLASS_MEASUREMENT,
       "unit_of_measurement": UNIT_SECOND}),
     (CONF_ZUSTAND, "status", "Zustand", "text",
      "Machine state as text from the VP 0x0050 status block (text sensor).",
