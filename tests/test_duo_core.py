@@ -24,7 +24,6 @@ Die Dekodierung wird gegen den unabhaengigen, bereits getesteten Decoder
 
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -34,16 +33,9 @@ CORE_DIR = ROOT / "components" / "duo_bridge"
 CAPTURES = ROOT / "captures"
 
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tests"))
 import duo_sniff as ds  # noqa: E402
-
-
-def build_harness(ziel: Path) -> Path:
-    exe = ziel / "duo_core_harness"
-    subprocess.run(
-        ["g++", "-std=c++17", "-O1", str(HARNESS_SRC), f"-I{CORE_DIR}", "-o", str(exe)],
-        check=True,
-    )
-    return exe
+from harness_build import HarnessTestBase  # noqa: E402
 
 
 def sr_log(sr_datei: Path, *argv: str) -> list[str]:
@@ -53,20 +45,8 @@ def sr_log(sr_datei: Path, *argv: str) -> list[str]:
     return r.stdout.splitlines()
 
 
-class KernTestBase(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls._tmp = tempfile.TemporaryDirectory(prefix="duo-core-")
-        cls.exe = build_harness(Path(cls._tmp.name))
-
-    @classmethod
-    def tearDownClass(cls):
-        cls._tmp.cleanup()
-
-    def _run(self, *argv: str) -> subprocess.CompletedProcess:
-        r = subprocess.run([str(self.exe), *argv], capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, f"harness fehlgeschlagen:\n{r.stdout}\n{r.stderr}")
-        return r
+class KernTestBase(HarnessTestBase):
+    HARNESS_SRC = HARNESS_SRC
 
     def _replay(self, zeilen: list[str], display: str) -> dict:
         """Harness-Replay ueber eine sr2log-Ausgabe; Metriken als dict."""

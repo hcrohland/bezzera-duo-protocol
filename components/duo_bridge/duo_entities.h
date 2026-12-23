@@ -35,7 +35,7 @@ enum DuoValue {
   DUO_VALUE_BEZUG,         // Bezug laeuft (Ausgabe-Seite x06)
   DUO_VALUE_MASCHINE_AN,   // Maschine ein
   DUO_VALUE_BEZUEGE,       // Bezuege Maschine (total)
-  DUO_VALUE_LETZTE_DAUER,  // Dauer des letzten Bezugs in s
+  DUO_VALUE_LETZTER_DAUER,  // Dauer des letzten Bezugs in s (Key: letzter_dauer)
 };
 
 // Shared polling base for the value entities: holds bridge + value and funnels
@@ -65,7 +65,7 @@ class DuoValueSensor : public sensor::Sensor, public DuoValuePoller {
       case DUO_VALUE_DRUCK_PUMPE: this->publish_state(m.druck_pumpe()); break;
       case DUO_VALUE_DRUCK_KESSEL: this->publish_state(m.druck_kessel()); break;
       case DUO_VALUE_BEZUEGE: this->publish_state(m.bezuege_maschine()); break;
-      case DUO_VALUE_LETZTE_DAUER: this->publish_state(m.letzte_bezug_dauer()); break;
+      case DUO_VALUE_LETZTER_DAUER: this->publish_state(m.letzte_bezug_dauer()); break;
       default: break;
     }
   }

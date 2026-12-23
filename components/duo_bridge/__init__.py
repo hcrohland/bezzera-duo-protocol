@@ -92,20 +92,70 @@ CONF_BEZUG = "bezug_laeuft"
 CONF_BEZUEGE = "bezuege"
 CONF_LETZTER_BEZUG = "letzter_bezug"
 
-DUO_VALUE = {
-    "kaffee": DuoValue.DUO_VALUE_KAFFEE,
-    "service": DuoValue.DUO_VALUE_SERVICE,
-    "druck_pumpe": DuoValue.DUO_VALUE_DRUCK_PUMPE,
-    "druck_kessel": DuoValue.DUO_VALUE_DRUCK_KESSEL,
-    "status": DuoValue.DUO_VALUE_STATUS,
-    "alarm_text": DuoValue.DUO_VALUE_ALARM_TEXT,
-    "alarm": DuoValue.DUO_VALUE_ALARM,
-    "bereit": DuoValue.DUO_VALUE_BEREIT,
-    "bezug": DuoValue.DUO_VALUE_BEZUG,
-    "maschine_an": DuoValue.DUO_VALUE_MASCHINE_AN,
-    "bezuege": DuoValue.DUO_VALUE_BEZUEGE,
-    "letzter_dauer": DuoValue.DUO_VALUE_LETZTE_DAUER,
+# One entry per polling value entity (review #9 — a new value is one entry
+# here plus the C++ enum member and its publish case, no parallel map to keep
+# in sync): conf key, DuoValue suffix (DUO_VALUE_<upper>), default name,
+# entity kind, schema doc, entity kwargs.
+_VALUE_ENTITIES = (
+    (CONF_KAFFEE, "kaffee", "Kaffeekessel", "sensor",
+     "Kaffee boiler temperature in °C (sensor, device class temperature).",
+     {"device_class": DEVICE_CLASS_TEMPERATURE, "state_class": STATE_CLASS_MEASUREMENT,
+      "unit_of_measurement": UNIT_CELSIUS, "accuracy_decimals": 0}),
+    (CONF_SERVICE, "service", "Servicekessel", "sensor",
+     "Service boiler temperature in °C (sensor, device class temperature).",
+     {"device_class": DEVICE_CLASS_TEMPERATURE, "state_class": STATE_CLASS_MEASUREMENT,
+      "unit_of_measurement": UNIT_CELSIUS, "accuracy_decimals": 0}),
+    (CONF_DRUCK_PUMPE, "druck_pumpe", "Pumpendruck", "sensor",
+     "Pump pressure in bar (sensor, device class pressure).",
+     {"device_class": DEVICE_CLASS_PRESSURE, "state_class": STATE_CLASS_MEASUREMENT,
+      "unit_of_measurement": "bar", "icon": "hass:gauge"}),
+    (CONF_DRUCK_KESSEL, "druck_kessel", "Druck Servicekessel", "sensor",
+     "Service boiler pressure in bar (sensor, device class pressure).",
+     {"device_class": DEVICE_CLASS_PRESSURE, "state_class": STATE_CLASS_MEASUREMENT,
+      "unit_of_measurement": "bar", "icon": "hass:gauge"}),
+    (CONF_BEZUEGE, "bezuege", "Bezüge Maschine", "sensor",
+     "Total shots drawn by the machine (total-increasing sensor).",
+     {"state_class": STATE_CLASS_TOTAL_INCREASING, "icon": ICON_COUNTER}),
+    (CONF_LETZTER_BEZUG, "letzter_dauer", "Letzter Bezug", "sensor",
+     "Duration of the last shot in seconds (sensor, device class duration).",
+     {"device_class": DEVICE_CLASS_DURATION, "state_class": STATE_CLASS_MEASUREMENT,
+      "unit_of_measurement": UNIT_SECOND}),
+    (CONF_ZUSTAND, "status", "Zustand", "text",
+     "Machine state as text from the VP 0x0050 status block (text sensor).",
+     {"icon": "mdi:coffee-maker"}),
+    (CONF_ALARM_TEXT, "alarm_text", "Alarmtext", "text",
+     "Machine alarm message as text, e.g. 'Bitte Tank füllen' (text sensor).",
+     {"icon": "mdi:alert-circle-outline"}),
+    (CONF_ALARM, "alarm", "Alarm", "binary",
+     "Alarm active (binary sensor, device class problem).",
+     {"device_class": DEVICE_CLASS_PROBLEM}),
+    (CONF_BEREIT, "bereit", "Bereit", "binary",
+     "Machine ready — brew temperature reached (binary sensor).",
+     {"icon": "mdi:coffee"}),
+    (CONF_BEZUG, "bezug", "Bezug läuft", "binary",
+     "A shot is being drawn right now (binary sensor, device class running).",
+     {"device_class": DEVICE_CLASS_RUNNING}),
+)
+
+# Kind -> (C++ class, new_* factory). The conf keys above match the
+# CONF_* constants; the table is the single source for schema and codegen.
+_VALUE_ENTITY_CLASSES = {
+    "sensor": (DuoValueSensor, sensor.new_sensor),
+    "text": (DuoValueTextSensor, text_sensor.new_text_sensor),
+    "binary": (DuoValueBinarySensor, binary_sensor.new_binary_sensor),
 }
+
+
+def _value_entity_schema_entries():
+    """(marker, validator) pairs for the value entities, from _VALUE_ENTITIES."""
+    for conf_key, _value, default_name, kind, doc, _kw in _VALUE_ENTITIES:
+        cls = _VALUE_ENTITY_CLASSES[kind][0]
+        yield _doc(cv.Optional(conf_key, default={}), doc), _entity_schema(cls, default_name)
+
+
+def _duo_value(value: str):
+    """The DuoValue enum member for a value key (single mapping, by convention)."""
+    return getattr(DuoValue, f"DUO_VALUE_{value.upper()}")
 
 # Events (spec US22, parity with the Arduino ereignis topic): the component
 # fires them on state transitions; the automations wire HA-side actions
@@ -246,51 +296,9 @@ CONFIG_SCHEMA = cv.Schema(
             "own-request filter and decoded by the frame observer.",
         ): cv.positive_int,
         # Machine-state entities (issue #15), each renamable, all created
-        # out of the box with German default names and device classes.
-        _doc(
-            cv.Optional(CONF_KAFFEE, default={}),
-            "Kaffee boiler temperature in °C (sensor, device class temperature).",
-        ): _entity_schema(DuoValueSensor, "Kaffeekessel"),
-        _doc(
-            cv.Optional(CONF_SERVICE, default={}),
-            "Service boiler temperature in °C (sensor, device class temperature).",
-        ): _entity_schema(DuoValueSensor, "Servicekessel"),
-        _doc(
-            cv.Optional(CONF_DRUCK_PUMPE, default={}),
-            "Pump pressure in bar (sensor, device class pressure).",
-        ): _entity_schema(DuoValueSensor, "Pumpendruck"),
-        _doc(
-            cv.Optional(CONF_DRUCK_KESSEL, default={}),
-            "Service boiler pressure in bar (sensor, device class pressure).",
-        ): _entity_schema(DuoValueSensor, "Druck Servicekessel"),
-        _doc(
-            cv.Optional(CONF_BEZUEGE, default={}),
-            "Total shots drawn by the machine (total-increasing sensor).",
-        ): _entity_schema(DuoValueSensor, "Bezüge Maschine"),
-        _doc(
-            cv.Optional(CONF_LETZTER_BEZUG, default={}),
-            "Duration of the last shot in seconds (sensor, device class duration).",
-        ): _entity_schema(DuoValueSensor, "Letzter Bezug"),
-        _doc(
-            cv.Optional(CONF_ZUSTAND, default={}),
-            "Machine state as text from the VP 0x0050 status block (text sensor).",
-        ): _entity_schema(DuoValueTextSensor, "Zustand"),
-        _doc(
-            cv.Optional(CONF_ALARM_TEXT, default={}),
-            "Machine alarm message as text, e.g. 'Bitte Tank füllen' (text sensor).",
-        ): _entity_schema(DuoValueTextSensor, "Alarmtext"),
-        _doc(
-            cv.Optional(CONF_ALARM, default={}),
-            "Alarm active (binary sensor, device class problem).",
-        ): _entity_schema(DuoValueBinarySensor, "Alarm"),
-        _doc(
-            cv.Optional(CONF_BEREIT, default={}),
-            "Machine ready — brew temperature reached (binary sensor).",
-        ): _entity_schema(DuoValueBinarySensor, "Bereit"),
-        _doc(
-            cv.Optional(CONF_BEZUG, default={}),
-            "A shot is being drawn right now (binary sensor, device class running).",
-        ): _entity_schema(DuoValueBinarySensor, "Bezug läuft"),
+        # out of the box with German default names and device classes —
+        # generated from _VALUE_ENTITIES (one source, review #9).
+        **dict(_value_entity_schema_entries()),
         _doc(
             cv.Optional(CONF_MASCHINE, default={}),
             "Machine on/off switch; toggling injects the display's start/standby "
@@ -357,73 +365,13 @@ async def to_code(config):
         )
     cg.add(var.set_status_poll_interval(config[CONF_STATUS_POLL_INTERVAL] * 1000))
 
-    async def _sensor(key, duo_value, **kw):
-        conf = dict(config[key])
-        conf.update(kw)
-        return await sensor.new_sensor(conf, var, duo_value)
-
-    async def _text(key, duo_value, **kw):
-        conf = dict(config[key])
-        conf.update(kw)
-        return await text_sensor.new_text_sensor(conf, var, duo_value)
-
-    async def _binary(key, duo_value, **kw):
-        conf = dict(config[key])
-        conf.update(kw)
-        return await binary_sensor.new_binary_sensor(conf, var, duo_value)
-
-    await _sensor(
-        CONF_KAFFEE,
-        DUO_VALUE["kaffee"],
-        device_class=DEVICE_CLASS_TEMPERATURE,
-        state_class=STATE_CLASS_MEASUREMENT,
-        unit_of_measurement=UNIT_CELSIUS,
-        accuracy_decimals=0,
-    )
-    await _sensor(
-        CONF_SERVICE,
-        DUO_VALUE["service"],
-        device_class=DEVICE_CLASS_TEMPERATURE,
-        state_class=STATE_CLASS_MEASUREMENT,
-        unit_of_measurement=UNIT_CELSIUS,
-        accuracy_decimals=0,
-    )
-    await _sensor(
-        CONF_DRUCK_PUMPE,
-        DUO_VALUE["druck_pumpe"],
-        device_class=DEVICE_CLASS_PRESSURE,
-        state_class=STATE_CLASS_MEASUREMENT,
-        unit_of_measurement="bar",
-        icon="hass:gauge",
-    )
-    await _sensor(
-        CONF_DRUCK_KESSEL,
-        DUO_VALUE["druck_kessel"],
-        device_class=DEVICE_CLASS_PRESSURE,
-        state_class=STATE_CLASS_MEASUREMENT,
-        unit_of_measurement="bar",
-        icon="hass:gauge",
-    )
-    await _sensor(
-        CONF_BEZUEGE,
-        DUO_VALUE["bezuege"],
-        state_class=STATE_CLASS_TOTAL_INCREASING,
-        icon=ICON_COUNTER,
-    )
-    await _sensor(
-        CONF_LETZTER_BEZUG,
-        DUO_VALUE["letzter_dauer"],
-        device_class=DEVICE_CLASS_DURATION,
-        state_class=STATE_CLASS_MEASUREMENT,
-        unit_of_measurement=UNIT_SECOND,
-    )
-    await _text(CONF_ZUSTAND, DUO_VALUE["status"], icon="mdi:coffee-maker")
-    await _text(CONF_ALARM_TEXT, DUO_VALUE["alarm_text"], icon="mdi:alert-circle-outline")
-    await _binary(CONF_ALARM, DUO_VALUE["alarm"], device_class=DEVICE_CLASS_PROBLEM)
-    await _binary(CONF_BEREIT, DUO_VALUE["bereit"], icon="mdi:coffee")
-    await _binary(
-        CONF_BEZUG, DUO_VALUE["bezug"], device_class=DEVICE_CLASS_RUNNING
-    )
+    # Value entities: one loop over _VALUE_ENTITIES (schema and codegen
+    # share the table, review #9/#12).
+    for conf_key, value, _default_name, kind, _doc_text, entity_kwargs in _VALUE_ENTITIES:
+        conf = dict(config[conf_key])
+        conf.update(entity_kwargs)
+        _cls, new_entity = _VALUE_ENTITY_CLASSES[kind]
+        await new_entity(conf, var, _duo_value(value))
     await switch.new_switch(
         dict(config[CONF_MASCHINE], icon=ICON_POWER), var
     )
