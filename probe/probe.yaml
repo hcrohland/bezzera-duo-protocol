@@ -1,0 +1,39 @@
+esphome:
+  name: duo-probe
+  friendly_name: "Duo Probe (PROTOTYPE)"
+  comment: Throwaway desk probe for issue #4 — wipe me.
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 16MB
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [duo_probe]
+
+# The Duo line cut in half (bridge/duo_bridge/duo_bridge.ino wiring):
+# display side and mainboard side are two hubs, one probe instance each.
+uart:
+  - id: uart_display
+    rx_pin: 15  # Display TXD (gelb, 3.3 V)
+    tx_pin: 16  # -> Mainboard RX
+    baud_rate: 115200
+    rx_buffer_size: 1024
+    tx_buffer_size: 256
+  - id: uart_mainboard
+    rx_pin: 17  # Mainboard TX (weiss, 4.8 V, through divider)
+    tx_pin: 18  # -> Display RXD
+    baud_rate: 115200
+    rx_buffer_size: 1024
+    tx_buffer_size: 256
+
+duo_probe:
+  - uart_id: uart_display
+  - uart_id: uart_mainboard
+
+logger:
+  baud_rate: 115200
+  level: DEBUG
