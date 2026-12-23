@@ -12,6 +12,7 @@
 // frame (raw header byte, payload hex) and fails if the relay is not
 // transparent on the capture.
 #include "duo_core.h"
+#include "duo_frame_desc.h"
 
 #include <cstdio>
 #include <cstring>
@@ -390,6 +391,34 @@ static int replay(const char *path, char displayChannel) {
   return bad;
 }
 
+// ─── Observable frame description (issue #16) ────────────────────────────────
+
+static void test_describe_frame() {
+  // Direction, cmd, VP (where the frame has one) and payload hex — one
+  // line, the log surface of the config-gated frame_log option.
+  struct Case {
+    duo::DuoRelay::Side side;
+    const char *hex;
+    size_t n;
+    const char *want;
+  };
+  const Case cases[] = {
+      {duo::DuoRelay::Side::kDisplay, "c6 a5 05 82 00 63 00 15", 8,
+       "display->mainboard 0x82 VP 0x0063 data 00 15"},
+      {duo::DuoRelay::Side::kMainboard, "c6 a5 06 83 00 01 01 00 05", 9,
+       "mainboard->display 0x83 VP 0x0001 data 01 00 05"},
+      {duo::DuoRelay::Side::kDisplay, "c6 a5 04 83 00 05 04", 7,
+       "display->mainboard 0x83 VP 0x0005 data 04"},
+      {duo::DuoRelay::Side::kDisplay, "c6 a5 03 81 20 01", 6,
+       "display->mainboard 0x81 data 20 01"},
+  };
+  for (const Case &c : cases) {
+    std::vector<uint8_t> f = hexes(c.hex);
+    std::string got = duo::describe_frame(c.side, f.data(), c.n);
+    CHECK(got == c.want, "describe(\"%s\") = \"%s\", want \"%s\"", c.hex, got.c_str(), c.want);
+  }
+}
+
 int main(int argc, char **argv) {
   test_frame_decode();
   test_header_candidates_and_repair();
@@ -405,6 +434,7 @@ int main(int argc, char **argv) {
   test_own_request_reply_skips_override();
   test_own_request_slot_eviction();
   test_stalled_partial_frame_flushed_raw();
+  test_describe_frame();
   if (failures) {
     printf("%d failure(s)\n", failures);
     return 1;

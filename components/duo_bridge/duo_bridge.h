@@ -24,10 +24,12 @@ class DuoBridge : public Component {
   void set_display_uart(uart::UARTComponent *uart) { this->display_uart_ = uart; }
   void set_mainboard_uart(uart::UARTComponent *uart) { this->mainboard_uart_ = uart; }
 
-  // Sniffing hook (observability itself is issue #16): one callback per
-  // decoded frame — source side, raw wire bytes (mainboard glitch headers
-  // arrive repaired, as on the wire), decoded info. Own-request replies are
-  // reported here too, they are just never relayed.
+  // Sniffing hook: one callback per decoded frame — source side, raw wire
+  // bytes (mainboard glitch headers arrive repaired, as on the wire), decoded
+  // info. Own-request replies are reported here too, they are just never
+  // relayed. make_frame_log_observer() is the component's own consumer of
+  // this hook (issue #16, config-gated frame_log): it logs each decoded
+  // frame at debug level.
   using FrameObserver =
       std::function<void(duo::DuoRelay::Side source, const uint8_t *frame, size_t n, const duo::FrameInfo &info)>;
   void set_frame_observer(FrameObserver fn) { this->observer_ = std::move(fn); }
@@ -55,6 +57,12 @@ class DuoBridge : public Component {
   uart::UARTComponent *mainboard_uart_ = nullptr;  // mainboard TX in, display RXD out
   FrameObserver observer_;
 };
+
+// Frame observer that logs each decoded frame at debug level (issue #16),
+// parity with the Arduino bridge's USB protocol debug output. Wired by the
+// config-gated frame_log option (off by default): unset = no observer, the
+// relay path stays untouched.
+FrameObserver make_frame_log_observer();
 
 }  // namespace duo_bridge
 }  // namespace esphome

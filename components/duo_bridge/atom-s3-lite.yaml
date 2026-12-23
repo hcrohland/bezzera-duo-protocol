@@ -52,5 +52,10 @@ uart:
 duo_bridge:
   display_uart_id: uart_display
   mainboard_uart_id: uart_mainboard
+  # Log every decoded sniffed frame (direction, VP/cmd, payload) at debug
+  # log level — line debugging like the Arduino bridge's USB protocol output.
+  # Off by default; remove to silence (with the observer unset the relay path
+  # costs nothing).
+  frame_log: true
 
 logger:

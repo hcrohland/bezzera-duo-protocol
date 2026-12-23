@@ -1,5 +1,6 @@
 #include "duo_bridge.h"
 
+#include "duo_frame_desc.h"
 #include "esphome/core/application.h"  // esphome::millis
 #include "esphome/core/log.h"
 
@@ -54,6 +55,12 @@ void DuoBridge::send_to_display(const uint8_t *data, size_t n) {
 }
 
 float DuoBridge::get_setup_priority() const { return setup_priority::HARDWARE; }
+
+FrameObserver make_frame_log_observer() {
+  return [](duo::DuoRelay::Side source, const uint8_t *frame, size_t n, const duo::FrameInfo &) {
+    ESP_LOGD(TAG, "%s", duo::describe_frame(source, frame, n).c_str());
+  };
+}
 
 }  // namespace duo_bridge
 }  // namespace esphome

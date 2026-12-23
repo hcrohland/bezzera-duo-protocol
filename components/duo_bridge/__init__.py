@@ -3,8 +3,9 @@
 One instance owns both UART hubs of the halved CN6 line (display side +
 mainboard side) and relays, sniffs, and injects frames (mode 0
 pass-through + Override). Status of spec #11: scaffold (#12), pure protocol
-core (#13), and the bus-owning runtime — relay/sniff loop, Override
-injection, own-request filtering (#14) are in; the entities land in a later
+core (#13), the bus-owning runtime — relay/sniff loop, Override injection,
+own-request filtering (#14) — and observable sniffed frames via the
+config-gated ``frame_log`` option (#16) are in; the entities land in a later
 ticket.
 
 ESPHome floor: 2026.12.0 (needs ``PayloadLengthU16BE`` and
@@ -31,6 +32,7 @@ DuoBridge = duo_bridge_ns.class_("DuoBridge", cg.Component)
 
 CONF_DISPLAY_UART_ID = "display_uart_id"
 CONF_MAINBOARD_UART_ID = "mainboard_uart_id"
+CONF_FRAME_LOG = "frame_log"
 
 CONFIG_SCHEMA = cv.Schema(
     {
@@ -38,6 +40,11 @@ CONFIG_SCHEMA = cv.Schema(
         cv.GenerateID(): cv.declare_id(DuoBridge),
         cv.Required(CONF_DISPLAY_UART_ID): cv.use_id(uart.UARTComponent),
         cv.Required(CONF_MAINBOARD_UART_ID): cv.use_id(uart.UARTComponent),
+        # Log every decoded sniffed frame (direction, VP/cmd, payload hex) at
+        # debug log level — line debugging like the Arduino bridge's USB
+        # protocol output (issue #16). Off by default; while off no frame
+        # observer is attached, so the relay path costs nothing.
+        cv.Optional(CONF_FRAME_LOG, default=False): cv.boolean,
     }
 )
 
@@ -64,3 +71,12 @@ async def to_code(config):
             await cg.get_variable(config[CONF_MAINBOARD_UART_ID])
         )
     )
+    if config[CONF_FRAME_LOG]:
+        # Config-gated (issue #16): attach the debug-logging frame observer
+        # through the existing sniffing hook. Off by default — no observer,
+        # nothing extra on the relay path.
+        cg.add(
+            var.set_frame_observer(
+                cg.RawExpression("esphome::duo_bridge::make_frame_log_observer()")
+            )
+        )
