@@ -2,9 +2,10 @@
 
 One instance owns both UART hubs of the halved CN6 line (display side +
 mainboard side) and relays, sniffs, and injects frames (mode 0
-pass-through + Override). This is the scaffold ticket (#12) of spec #11:
-schema, id generation, and the C++ shell only — the frame parser core, the
-relay/sniff runtime, and the entities land in later tickets.
+pass-through + Override). Status of spec #11: scaffold (#12), pure protocol
+core (#13), and the bus-owning runtime — relay/sniff loop, Override
+injection, own-request filtering (#14) are in; the entities land in a later
+ticket.
 
 ESPHome floor: 2026.12.0 (needs ``PayloadLengthU16BE`` and
 ``uart.claim_exclusive``; see docs/research/esphome-baseline.md on branch

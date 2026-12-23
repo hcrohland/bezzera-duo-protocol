@@ -34,7 +34,10 @@ static int failures = 0;
 
 static std::vector<uint8_t> hexes(const char *hex) {
   std::vector<uint8_t> out;
-  for (size_t i = 0; hex[i]; i += 3)
+  // Pair positions advance by 3 ("XX "), so the NUL at the end can be
+  // skipped over — bound the loop by the string length, not by hex[i].
+  size_t len = strlen(hex);
+  for (size_t i = 0; i + 1 < len; i += 3)
     out.push_back((uint8_t)strtol(std::string(hex + i, 2).c_str(), nullptr, 16));
   return out;
 }
@@ -162,6 +165,154 @@ static void test_override_display_bound_untouched() {
   CHECK(run.to_display == hexes("c6 a5 06 83 00 01 01 00 05"), "mainboard-side frame rewritten");
 }
 
+static void test_mainboard_glitch_repaired_on_wire() {
+  // Mainboard 2.1 glitches its first byte after a pause (E2/E6 for C6) and
+  // the display drops frames with a corrupted header (docs/versionen.md);
+  // the Arduino bridge repairs such headers on the wire before forwarding —
+  // with the repair the machine boots reliably. The relay repairs mainboard
+  // frames the same way; the display side stays byte-transparent (see
+  // test_header_candidates_and_repair, which feeds the display side).
+  auto run = run_relay(
+      duo::DuoRelay::Side::kMainboard,
+      hexes("e2 a5 04 82 00 01 02 03 c6 a5 04 82 00 01 02 03 e6 a5 04 82 00 01 02 03"));
+  CHECK(run.to_display == hexes("c6 a5 04 82 00 01 02 03 c6 a5 04 82 00 01 02 03 c6 a5 04 82 00 01 02 03"),
+        "mainboard glitch header not repaired on the wire");
+  CHECK(run.frames_mainboard.size() == 3, "frames %zu != 3", run.frames_mainboard.size());
+}
+
+// ─── Own-request filtering (issue #14; Arduino eigeneAnfrage/eigeneAntwort) ─
+
+static uint32_t fake_now = 0;
+
+struct FilterRun {
+  std::vector<uint8_t> to_mainboard, to_display;
+  std::vector<std::vector<uint8_t>> frames_display;
+};
+
+// note_own_request(request), then feed the display->mainboard reply stream.
+// Fake clock starts at 1000 and advances by reply_delay_ms before feeding.
+static FilterRun run_filter(const std::vector<uint8_t> &request, const std::vector<uint8_t> &reply,
+                            uint32_t reply_delay_ms = 0,
+                            std::initializer_list<ArmedOverride> overrides = {}) {
+  FilterRun run;
+  duo::DuoRelay relay;
+  fake_now = 1000;
+  relay.set_clock([] { return fake_now; });
+  relay.set_byte_output([&](duo::DuoRelay::Side dest, const uint8_t *d, size_t n) {
+    auto &out = dest == duo::DuoRelay::Side::kDisplay ? run.to_display : run.to_mainboard;
+    out.insert(out.end(), d, d + n);
+  });
+  relay.set_frame_handler([&](duo::DuoRelay::Side src, const uint8_t *frame, size_t n, const duo::FrameInfo &) {
+    if (src == duo::DuoRelay::Side::kDisplay) run.frames_display.emplace_back(frame, frame + n);
+  });
+  for (const auto &o : overrides) relay.arm_override(o.vp, o.value, o.replies);
+  relay.note_own_request(request.data(), request.size());
+  fake_now += reply_delay_ms;
+  for (uint8_t b : reply) relay.feed(duo::DuoRelay::Side::kDisplay, b);
+  return run;
+}
+
+static void test_own_request_reply_consumed() {
+  // A reply to a read the bridge itself sent is consumed: sniffed, never
+  // relayed — the mainboard must not see answers to questions it never
+  // asked (Arduino eigeneAntwort). Read frame: C6 A5 04 83 <vp> <len>.
+  auto run = run_filter(hexes("c6 a5 04 83 00 05 04"), hexes("c6 a5 06 83 00 05 01 00 2a"));
+  CHECK(run.to_mainboard.empty(), "own-request reply reached the mainboard");
+  CHECK(run.frames_display.size() == 1, "own-request reply not sniffed");
+}
+
+static void test_own_request_reply_expires_after_window() {
+  // Arduino window is 500 ms (strictly less): a late reply is not the
+  // bridge's own and is relayed normally.
+  auto run = run_filter(hexes("c6 a5 04 83 00 05 04"), hexes("c6 a5 06 83 00 05 01 00 2a"), 500);
+  CHECK(run.to_mainboard == hexes("c6 a5 06 83 00 05 01 00 2a"), "expired own-request reply not relayed");
+}
+
+static void test_verbindungstest_vps_not_tracked() {
+  // VP 0x0000/0x0001: the mainboard polls them itself every 100 ms
+  // (Verbindungstest) — a bridge read there is indistinguishable from the
+  // mainboard's own, so it is not remembered and its replies relay.
+  auto run = run_filter(hexes("c6 a5 04 83 00 00 01"), hexes("c6 a5 06 83 00 00 01 00 2a"));
+  CHECK(run.to_mainboard == hexes("c6 a5 06 83 00 00 01 00 2a"), "Verbindungstest reply filtered");
+}
+
+static void test_own_request_register_read() {
+  // 0x81 register reads are tracked too (adresse = byte 4, Arduino
+  // eigeneAnfrageMerken); their replies are consumed the same way.
+  auto run = run_filter(hexes("c6 a5 03 81 20 01"), hexes("c6 a5 03 81 20 7f"));
+  CHECK(run.to_mainboard.empty(), "register-read reply reached the mainboard");
+  CHECK(run.frames_display.size() == 1, "register-read reply not sniffed");
+}
+
+static void test_own_request_reply_skips_override() {
+  // Arduino ordering: eigeneAntwort returns before the Override block — a
+  // filtered reply keeps its original value (and is not relayed anyway).
+  auto run = run_filter(hexes("c6 a5 04 83 00 05 04"), hexes("c6 a5 06 83 00 05 01 12 34"), 0,
+                        {ArmedOverride{0x0005, 0xBEEF, 0}});
+  const std::vector<uint8_t> original = {0xC6, 0xA5, 0x06, 0x83, 0x00, 0x05, 0x01, 0x12, 0x34};
+  CHECK(run.to_mainboard.empty(), "filtered reply relayed");
+  CHECK(run.frames_display.size() == 1 && run.frames_display[0] == original,
+        "filtered reply Override-rewritten");
+}
+
+static void test_own_request_slot_eviction() {
+  // Four slots (Arduino eigene[4]): the free-slot scan takes the LAST free
+  // slot, so reads fill slot3 -> slot0; with all busy the next read
+  // overwrites slot 0 — the evicted read's replies relay, the others are
+  // consumed (faithful to the Arduino bridge, eviction is positional, not
+  // FIFO).
+  duo::DuoRelay relay;
+  std::vector<uint8_t> to_mainboard;
+  fake_now = 1000;
+  relay.set_clock([] { return fake_now; });
+  relay.set_byte_output([&](duo::DuoRelay::Side dest, const uint8_t *d, size_t n) {
+    if (dest == duo::DuoRelay::Side::kMainboard) to_mainboard.insert(to_mainboard.end(), d, d + n);
+  });
+  for (uint16_t vp = 5; vp <= 9; vp++) {
+    uint8_t f[] = {0xC6, 0xA5, 0x04, 0x83, (uint8_t)(vp >> 8), (uint8_t)vp, 0x04};
+    relay.note_own_request(f, sizeof f);  // VP5->slot3 … VP8->slot0, VP9 overwrites slot0 (VP8)
+  }
+  uint8_t r5[] = {0xC6, 0xA5, 0x06, 0x83, 0x00, 0x05, 0x01, 0x00, 0x2A};  // slot3: consumed
+  uint8_t r8[] = {0xC6, 0xA5, 0x06, 0x83, 0x00, 0x08, 0x01, 0x00, 0x2A};  // evicted: relays
+  uint8_t r9[] = {0xC6, 0xA5, 0x06, 0x83, 0x00, 0x09, 0x01, 0x00, 0x2A};  // slot0: consumed
+  for (uint8_t b : r5) relay.feed(duo::DuoRelay::Side::kDisplay, b);
+  for (uint8_t b : r8) relay.feed(duo::DuoRelay::Side::kDisplay, b);
+  for (uint8_t b : r9) relay.feed(duo::DuoRelay::Side::kDisplay, b);
+  CHECK(to_mainboard == std::vector<uint8_t>(r8, r8 + sizeof r8), "slot eviction wrong");
+}
+
+static void test_stalled_partial_frame_flushed_raw() {
+  // Arduino pump(): an unfinished frame goes out raw after 5 ms of silence,
+  // so no byte is held back at end of stream. At the threshold it waits;
+  // after the flush the remaining bytes are strays (parser reset) and
+  // relayed as-is — the wire stays byte-transparent.
+  duo::DuoRelay relay;
+  std::vector<uint8_t> to_mainboard;
+  unsigned frames = 0;
+  fake_now = 1000;
+  relay.set_clock([] { return fake_now; });
+  relay.set_byte_output([&](duo::DuoRelay::Side dest, const uint8_t *d, size_t n) {
+    if (dest == duo::DuoRelay::Side::kMainboard) to_mainboard.insert(to_mainboard.end(), d, d + n);
+  });
+  relay.set_frame_handler([&](duo::DuoRelay::Side, const uint8_t *, size_t, const duo::FrameInfo &) { frames++; });
+  const uint8_t head[] = {0xC6, 0xA5, 0x06, 0x83, 0x00};  // 5 of 9 bytes
+  const uint8_t tail[] = {0x83, 0x00, 0x05, 0x66};
+  for (uint8_t b : head) relay.feed(duo::DuoRelay::Side::kDisplay, b);
+  fake_now += 5;
+  relay.flush_stalled();
+  CHECK(to_mainboard.empty(), "partial frame flushed at the threshold");
+  fake_now += 1;
+  relay.flush_stalled();
+  std::vector<uint8_t> whole(head, head + sizeof head);
+  whole.insert(whole.end(), tail, tail + sizeof tail);
+  CHECK(to_mainboard == std::vector<uint8_t>(head, head + sizeof head), "stalled partial frame not flushed raw");
+  CHECK(frames == 0, "flushed partial frame decoded as a frame");
+  for (uint8_t b : tail) relay.feed(duo::DuoRelay::Side::kDisplay, b);
+  CHECK(to_mainboard == whole, "post-flush bytes not relayed");
+  relay.flush_stalled();
+  CHECK(to_mainboard == whole, "flush_stalled fired without pending bytes");
+}
+
 // ─── Replay mode: real capture logs (tools/sr2log.py output) ───────────────
 
 static int hexVal(char c) {
@@ -246,6 +397,14 @@ int main(int argc, char **argv) {
   test_relay_transparency();
   test_override_rewrites_only_targeted_replies();
   test_override_display_bound_untouched();
+  test_mainboard_glitch_repaired_on_wire();
+  test_own_request_reply_consumed();
+  test_own_request_reply_expires_after_window();
+  test_verbindungstest_vps_not_tracked();
+  test_own_request_register_read();
+  test_own_request_reply_skips_override();
+  test_own_request_slot_eviction();
+  test_stalled_partial_frame_flushed_raw();
   if (failures) {
     printf("%d failure(s)\n", failures);
     return 1;

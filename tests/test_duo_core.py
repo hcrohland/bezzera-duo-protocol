@@ -10,7 +10,9 @@ Der Host-Harness `tests/host/duo_core_harness.cpp` (Vorlage: `replay.cpp`
 auf `probe/duo-probe`) wird hier mit g++ gebaut und gefuettert:
 
   - Ohne Argument: synthetische Byte-Fluss-Tests (Rahmendekodierung,
-    Kopfkandidaten/Stoerungsreparatur, Relay-Transparenz, Override).
+    Kopfkandidaten/Stoerungsreparatur, Relay-Transparenz, Override,
+    eigene Anfragen, Kopfreparatur mainboardseitig auf dem Draht,
+    Stall-Flush).
   - `replay --display A|M Mitschnitt.log`: echte Mitschnitte
     (`tools/sr2log.py` ueber `captures/*.sr`), Kennzahlen + dekodierte
     Rahmen als Text; Transparenz ist Teil des Harness-Exit-Codes.

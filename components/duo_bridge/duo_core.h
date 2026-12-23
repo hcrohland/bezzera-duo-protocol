@@ -8,8 +8,13 @@
 // Mini DGUS frame: <C6|5A> A5 <len:1B> <payload[len]> — len counts
 // cmd+payload, no CRC. Display 2.2 may speak 5A A5. The Duo mainboard 2.1
 // occasionally glitches the first byte after a pause (E2/E6 for C6); the
-// parser repairs it for decoding by lookahead, never on the wire: the
-// relay stays transparent, glitched bytes are echoed as received.
+// parser repairs it for decoding by lookahead. On the wire the relay
+// repairs the glitched header of mainboard frames to C6 before forwarding —
+// parity with the Arduino bridge, which does the same; docs/versionen.md
+// records why it matters: the display drops frames with a corrupted first
+// byte, and with the repair the machine boots reliably. The display side
+// stays byte-transparent: the Arduino bridge never reframes E2/E6 from the
+// display either (they pass through as strays — same wire bytes).
 #pragma once
 
 #include <cstddef>
@@ -90,21 +95,37 @@ class DuoFrameSync {
 // on the far side, in order — strays immediately, frame bytes buffered from
 // the first header candidate until the frame is whole (that is also where
 // mode-0 Overrides rewrite them). Frame completion is decoded by an
-// embedded DuoFrameSync, so the frame handler sees the repaired header
-// while the wire keeps the original bytes.
+// embedded DuoFrameSync: mainboard frames go out on the wire with the
+// repaired header (the display drops corrupted ones — parity with the
+// Arduino bridge), the display side stays byte-transparent.
 //
 // Override (emulation mode 0, port of the Arduino bridge): rewrite the
 // value of the next n display replies to a single-VP read
 // (C6 A5 06 83 vpH vpL 01 wH wL). n == 0 is unlimited. Overrides apply to
 // the display -> mainboard direction only.
+//
+// Own-request filtering (Arduino bridge's "eigene Anfrage"): reads the
+// bridge itself sends to the display are remembered via note_own_request;
+// their replies are consumed here — sniffed, never relayed to the mainboard,
+// which must not see answers to questions it never asked. VP 0x0000/0x0001
+// are excluded: the mainboard polls those itself every 100 ms
+// (Verbindungstest), so its replies are indistinguishable from the
+// bridge's own.
 class DuoRelay {
  public:
   enum class Side { kDisplay, kMainboard };
   using ByteOutput = std::function<void(Side dest, const uint8_t *data, size_t n)>;
   using FrameHandler = std::function<void(Side source, const uint8_t *frame, size_t n, const FrameInfo &info)>;
+  // Millisecond clock for own-request expiry and the stall flush (Arduino
+  // millis()). Without one, neither ever fires — the component and the
+  // harness always set it.
+  using Clock = std::function<uint32_t()>;
 
   void set_byte_output(ByteOutput fn) { output_ = std::move(fn); }
   void set_frame_handler(FrameHandler fn) { on_frame_ = std::move(fn); }
+  void set_clock(Clock fn) {
+    if (fn) clock_ = std::move(fn);
+  }
 
   void arm_override(uint16_t vp, uint16_t value, uint32_t replies) {
     for (auto &o : overrides_) {
@@ -113,6 +134,26 @@ class DuoRelay {
         return;
       }
     }
+  }
+
+  // Remember a bridge-initiated read toward the display (port of the
+  // Arduino bridge's eigeneAnfrageMerken): 0x83 VP reads (frame >= 7 bytes,
+  // so vp + read length are present) and 0x81 register reads; anything
+  // else is ignored.
+  void note_own_request(const uint8_t *frame, size_t n) {
+    if (n < 6 || frame[0] != 0xC6 || frame[1] != 0xA5) return;
+    uint16_t adr;
+    if (frame[3] == 0x83 && n >= 7)
+      adr = (uint16_t)(frame[4] << 8 | frame[5]);
+    else if (frame[3] == 0x81)
+      adr = frame[4];
+    else
+      return;
+    if (frame[3] == 0x83 && adr <= 1) return;  // Verbindungstest range: the mainboard polls it itself
+    OwnRequest *slot = &own_[0];
+    for (auto &e : own_)
+      if (!e.cmd || clock_() - e.ms > kOwnWindowMs) slot = &e;
+    *slot = {frame[3], adr, clock_()};
   }
 
   unsigned repaired(Side side) const { return sync_[idx(side)].sync.repaired(); }
@@ -131,8 +172,24 @@ class DuoRelay {
     }
   }
 
+  // Arduino pump(): an unfinished frame goes out raw after 5 ms of silence
+  // on that side, so no byte is held back at end of stream. Call once per
+  // loop pass, after feeding both UARTs.
+  void flush_stalled() {
+    uint32_t now = clock_();
+    for (size_t s = 0; s < 2; s++) {
+      SideState &st = sync_[s];
+      if (!st.pending.empty() && now - last_byte_ms_[s] > kStallMs) {
+        emit(other(static_cast<Side>(s)), st.pending.data(), st.pending.size());
+        st.pending.clear();
+        st.sync.reset();
+      }
+    }
+  }
+
   void feed(Side side, uint8_t b) {
     SideState &st = sync_[idx(side)];
+    last_byte_ms_[idx(side)] = clock_();  // Arduino pump(): letztesUs je Byte
     FrameInfo info{};
     st.sync.feed(b, &info);  // decode; completion detected via pending below
 
@@ -154,11 +211,17 @@ class DuoRelay {
     }
     st.pending.push_back(b);
     if (st.pending.size() >= 3 && st.pending.size() == 3 + st.pending[2]) {
-      if (side == Side::kDisplay)
+      if (side == Side::kMainboard && st.pending[0] != info.header)
+        st.pending[0] = info.header;  // glitched header: repaired on the wire (parity, see above)
+      // Reply to a bridge read: sniffed, never relayed, never Override
+      // (Arduino eigeneAntwort returns before the Override block).
+      bool own = side == Side::kDisplay && own_request_match(st.pending.data(), st.pending.size());
+      if (!own && side == Side::kDisplay)
         apply_overrides(st.pending);
       if (on_frame_)
         on_frame_(side, st.pending.data(), st.pending.size(), info);
-      emit(other(side), st.pending.data(), st.pending.size());
+      if (!own)
+        emit(other(side), st.pending.data(), st.pending.size());
       st.pending.clear();
     }
   }
@@ -168,6 +231,21 @@ class DuoRelay {
   static size_t idx(Side s) { return s == Side::kDisplay ? 0 : 1; }
   void emit(Side dest, const uint8_t *data, size_t n) {
     if (output_) output_(dest, data, n);
+  }
+  // Port of the Arduino bridge's eigeneAntwort: a reply whose cmd+adresse
+  // matches a remembered read (within the window) is the bridge's own —
+  // consumed here, never relayed. Returns true when consumed.
+  bool own_request_match(const uint8_t *frame, size_t n) {
+    if (n < 6) return false;
+    uint16_t adr = frame[3] == 0x83 ? (uint16_t)(frame[4] << 8 | frame[5]) : frame[4];
+    uint32_t now = clock_();
+    for (auto &e : own_) {
+      if (e.cmd && e.cmd == frame[3] && e.adr == adr && now - e.ms < kOwnWindowMs) {
+        e.cmd = 0;  // consumed
+        return true;
+      }
+    }
+    return false;
   }
   void apply_overrides(std::vector<uint8_t> &frame) {
     // Payload (frame[3..]) of a single-VP read reply: 83 vpH vpL 01 wH wL.
@@ -191,10 +269,21 @@ class DuoRelay {
     uint16_t vp = 0, value = 0;
     uint32_t replies = 0;
   };
+  struct OwnRequest {
+    uint8_t cmd = 0;  // 0x81 register, 0x83 VP; 0 = free
+    uint16_t adr = 0;
+    uint32_t ms = 0;
+  };
+  static constexpr uint32_t kOwnWindowMs = 500;  // Arduino eigeneAntwort window
+  static constexpr uint32_t kStallMs = 5;        // Arduino pump(): 5 ms stall flush (ms clock)
+  static constexpr size_t kOwnSlots = 4;
   SideState sync_[2];
+  uint32_t last_byte_ms_[2] = {0, 0};
   Override overrides_[8];
+  OwnRequest own_[kOwnSlots];
   ByteOutput output_;
   FrameHandler on_frame_;
+  Clock clock_ = [] { return 0u; };
 };
 
 }  // namespace duo
