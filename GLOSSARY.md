@@ -6,9 +6,9 @@ lesen, mitschneiden und steuern.
 
 ## Maschine und Hardware
 
-**Bezzera Duo**: Die zweikesslige Espressomaschine dieses Repos; Duo DE
-(Deutschland, mit Tastenfeld) und Matrix MN sind dieselbe Familie. Referenz-
-maschine: Duo DE, Baujahr 2018.
+**Bezzera Duo**: Die zweikesslige Espressomaschine dieses Repos; DE steht für
+elektronische Steuerung (mit Tastenfeld), MN für manuelle Steuerung; die
+baugleiche Matrix ist dieselbe Maschine. Referenzmaschine: Duo DE, Baujahr 2018.
 
 **Mainboard**: Steuerplatine von PRO.EL.IND (7661047.xx); trägt die gesamte
 Maschinenlogik — PID, Sollwerte, Passwörter, Chrono — und ist der Master der
@@ -21,7 +21,7 @@ Variablen an und meldet Berührungen — hat keine Maschinenlogik.
 **Tastenfeld**: Fünf-Tasten-Feld der DE (Portionen + Dauerausgabe), hängt am
 KEYBOARD-Stecker des Mainboards, nicht an der Displayleitung.
 
-**CN6**: 4-adriger DISPLAY-Stecker am Mainboard; die Leitung, in die die Bridge
+**CN6**: 4-adriger DISPLAY-Stecker am Mainboard; die Leitung, in der die Bridge
 sitzt.
 
 ## Protokoll
@@ -61,7 +61,7 @@ Seite 6, VP `0x0059`).
 
 ## Betrieb
 
-**Kaffeesessel**: Der Brühkessel; Temperatur als Wort 3 des Statusblocks.
+**Kaffeekessel**: Der Brühkessel; Temperatur als Wort 3 des Statusblocks.
 
 **Servicekessel**: Der Dampfkessel; Temperatur als Wort 4, Druck als Wort 6.
 
