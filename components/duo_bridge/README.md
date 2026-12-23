@@ -279,5 +279,7 @@ From the repo root (component consumed locally):
 esphome config components/duo_bridge/atom-s3-lite.yaml
 ```
 
-The three reference YAMLs pass `esphome config` in CI (`.github/workflows/yamls.yml`,
-gate: `tests/validate-yamls.sh`).
+The three reference YAMLs pass `esphome config` **and** `esphome compile` in
+CI (`.github/workflows/yamls.yml`; config gate: `tests/validate-yamls.sh`,
+which skips locally without an ESPHome binary; compile needs the ESP-IDF
+toolchain, so it is a CI-only job).

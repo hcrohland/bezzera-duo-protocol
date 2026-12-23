@@ -1,7 +1,9 @@
 # Seam-2-Gate (Spec #11, Issue #17): jede Referenz-YAML unter
-# components/duo_bridge/ besteht `esphome config` (ESPHome 2026.12.2,
-# gepinnt wie min_version in den YAMLs) — Schema-, id- und
-# Entity-Regressions fallen so im Build durch.
+# components/duo_bridge/ besteht `esphome config` und `esphome compile`
+# (ESPHome 2026.12.2, gepinnt wie min_version in den YAMLs) — Schema-, id-
+# und Entity-Regressions fallen so im Build durch. Compile ist ein eigener
+# Job, weil er die ESP-IDF-Toolchain zieht (nur in CI; lokal uebersprungen,
+# siehe tests/test_yamls.py).
 name: Yamls
 
 on:
@@ -25,3 +27,20 @@ jobs:
         run: bash tests/validate-yamls.sh
       - name: Host-Tests (Seam 1 + YAML-Gate)
         run: python3 -m unittest discover -s tests
+
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        yaml: [atom-s3-lite.yaml, nanoc6.yaml, waveshare-s3-eth.yaml]
+    name: compile (${{ matrix.yaml }})
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ESPHome pinnen
+        run: python3 -m pip install --quiet esphome==2026.12.2
+      - name: esphome compile ${{ matrix.yaml }}
+        run: esphome compile components/duo_bridge/${{ matrix.yaml }}

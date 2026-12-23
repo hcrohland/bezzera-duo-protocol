@@ -5,9 +5,10 @@ wenn kein ESPHome-Binaer verfuegbar ist ($ESPHOME_BIN oder `esphome` im PATH),
 damit `python3 -m unittest discover -s tests` auch ohne ESPHome-Umgebung
 gruen bleibt.
 
-`esphome compile` ist hier nicht Teil des Gates (ESP-IDF-Toolchain-Download
-noetig, lokal nicht installiert) - dokumentierte Luecke; das
-`esphome config`-Gate laeuft in CI (.github/workflows/yamls.yml).
+`esphome compile` ist hier nicht Teil des lokalen Gates (ESP-IDF-Toolchain-
+Download noetig, lokal nicht installiert) - dokumentierte Luecke. Compile
+liefert der CI-Job `compile` in .github/workflows/yamls.yml (alle drei
+Referenz-YAMLs, gepinnt auf ESPHome 2026.12.2).
 """
 
 import os
