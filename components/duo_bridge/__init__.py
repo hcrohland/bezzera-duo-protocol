@@ -137,20 +137,24 @@ _VALUE_ENTITIES = (
      {"device_class": DEVICE_CLASS_RUNNING}),
 )
 
-# Kind -> (C++ class, new_* factory). The conf keys above match the
-# CONF_* constants; the table is the single source for schema and codegen.
+# Kind -> (C++ class, new_* factory, platform schema builder). The conf keys
+# above match the CONF_* constants; the table is the single source for schema
+# and codegen.
 _VALUE_ENTITY_CLASSES = {
-    "sensor": (DuoValueSensor, sensor.new_sensor),
-    "text": (DuoValueTextSensor, text_sensor.new_text_sensor),
-    "binary": (DuoValueBinarySensor, binary_sensor.new_binary_sensor),
+    "sensor": (DuoValueSensor, sensor.new_sensor, sensor.sensor_schema),
+    "text": (DuoValueTextSensor, text_sensor.new_text_sensor, text_sensor.text_sensor_schema),
+    "binary": (DuoValueBinarySensor, binary_sensor.new_binary_sensor, binary_sensor.binary_sensor_schema),
 }
 
 
 def _value_entity_schema_entries():
     """(marker, validator) pairs for the value entities, from _VALUE_ENTITIES."""
     for conf_key, _value, default_name, kind, doc, _kw in _VALUE_ENTITIES:
-        cls = _VALUE_ENTITY_CLASSES[kind][0]
-        yield _doc(cv.Optional(conf_key, default={}), doc), _entity_schema(cls, default_name)
+        cls, _factory, builder = _VALUE_ENTITY_CLASSES[kind]
+        yield (
+            _doc(cv.Optional(conf_key, default={}), doc),
+            _entity_schema(cls, default_name, builder=builder),
+        )
 
 
 def _duo_value(value: str):
@@ -178,37 +182,65 @@ def _doc(marker, text):
     return marker
 
 
-def _entity_schema(cls, default_name, *, poll=True):
-    """One built-in entity: created always, ``name`` renames it."""
-    schema = {
+def _entity_markers(cls, *, builder, name_marker, poll=False):
+    """Marker dict for one built-in entity, composed on the platform's schema
+    builder (``sensor.sensor_schema``, ``button.button_schema``, ...).
+
+    The base is the platform schema, not a hand-rolled dict: the ``new_*``
+    codegen factories do not re-validate, so a config missing entity-base keys
+    (``disabled_by_default``, ``internal``, ...) crashes codegen in
+    ``_setup_entity_impl`` with ``KeyError: 'disabled_by_default'``. The id
+    and name markers come from the caller (the builder's copies are dropped),
+    the entity's C++ class from ``cls``.
+    """
+    markers = {
+        k: v
+        for k, v in builder(cls).schema.items()
+        if k.schema not in (CONF_ID, CONF_NAME)
+    }
+    markers[
         _doc(
             cv.GenerateID(),
             "Entity id; set only when other automations reference this entity.",
-        ): cv.declare_id(cls),
-        _doc(
-            cv.Optional(CONF_NAME, default=default_name),
-            f"Renames the entity; the built-in default is '{default_name}'.",
-        ): cv.string,
-    }
+        )
+    ] = cv.declare_id(cls)
+    markers[name_marker] = cv.string
     if poll:
-        schema[
+        markers[
             _doc(
                 cv.Optional(CONF_UPDATE_INTERVAL, default="5s"),
                 "How often the entity re-reads the machine state; default 5 s.",
             )
         ] = cv.update_interval
-    return cv.Schema(schema)
+    return markers
+
+
+def _entity_schema(cls, default_name, *, builder, poll=True):
+    """One built-in entity: created always, ``name`` renames it."""
+    return cv.Schema(
+        _entity_markers(
+            cls,
+            builder=builder,
+            name_marker=_doc(
+                cv.Optional(CONF_NAME, default=default_name),
+                f"Renames the entity; the built-in default is '{default_name}'.",
+            ),
+            poll=poll,
+        )
+    )
 
 
 # Tastencode buttons (parity: the touch configuration writes the code to
 # VP 0x0000; ``page`` is the follow page from docs/tasten.json, optional).
 KEYPRESS_SCHEMA = cv.Schema(
     {
-        _doc(
-            cv.GenerateID(),
-            "Button id; set only when other automations reference this button.",
-        ): cv.declare_id(DuoKeypressButton),
-        _doc(cv.Required(CONF_NAME), "Button name shown in Home Assistant."): cv.string,
+        **_entity_markers(
+            DuoKeypressButton,
+            builder=button.button_schema,
+            name_marker=_doc(
+                cv.Required(CONF_NAME), "Button name shown in Home Assistant."
+            ),
+        ),
         _doc(
             cv.Required("code"),
             "Tastencode written to VP 0x0000 — the 'wert' of the touch entry "
@@ -223,30 +255,26 @@ KEYPRESS_SCHEMA = cv.Schema(
 )
 
 CLOCK_NUMBER_SCHEMA = cv.Schema(
-    {
-        _doc(
-            cv.GenerateID(),
-            "Number id; set only when other automations reference this number.",
-        ): cv.declare_id(DuoClockNumber),
-        _doc(
+    _entity_markers(
+        DuoClockNumber,
+        builder=number.number_schema,
+        name_marker=_doc(
             cv.Optional(CONF_NAME),
             "Renames this clock number; the default is 'Uhr: <field>' "
             "(e.g. 'Uhr: Stunde').",
-        ): cv.string,
-    }
+        ),
+    )
 )
 CLOCK_BUTTON_SCHEMA = cv.Schema(
-    {
-        _doc(
-            cv.GenerateID(),
-            "Button id; set only when other automations reference this button.",
-        ): cv.declare_id(DuoClockButton),
-        _doc(
+    _entity_markers(
+        DuoClockButton,
+        builder=button.button_schema,
+        name_marker=_doc(
             cv.Optional(CONF_NAME, default="Uhr stellen"),
             "Name of the button that writes the clock values; default "
             "'Uhr stellen'.",
-        ): cv.string,
-    }
+        ),
+    )
 )
 CLOCK_SCHEMA = cv.Schema(
     {
@@ -303,7 +331,9 @@ CONFIG_SCHEMA = cv.Schema(
             cv.Optional(CONF_MASCHINE, default={}),
             "Machine on/off switch; toggling injects the display's start/standby "
             "keypress codes (Tastencode 1/0 plus the Start-/Standby page).",
-        ): _entity_schema(DuoMachineSwitch, "Maschine", poll=False),
+        ): _entity_schema(
+            DuoMachineSwitch, "Maschine", builder=switch.switch_schema, poll=False
+        ),
         _doc(
             cv.Optional(CONF_KEYPRESSES, default=[]),
             "Tastencode injection buttons from the touch configuration "
@@ -370,7 +400,7 @@ async def to_code(config):
     for conf_key, value, _default_name, kind, _doc_text, entity_kwargs in _VALUE_ENTITIES:
         conf = dict(config[conf_key])
         conf.update(entity_kwargs)
-        _cls, new_entity = _VALUE_ENTITY_CLASSES[kind]
+        _cls, new_entity, _builder = _VALUE_ENTITY_CLASSES[kind]
         await new_entity(conf, var, _duo_value(value))
     await switch.new_switch(
         dict(config[CONF_MASCHINE], icon=ICON_POWER), var
