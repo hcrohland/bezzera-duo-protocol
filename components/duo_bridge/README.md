@@ -1,10 +1,10 @@
 <p align="right"><b>Deutsch</b> · <a href="README.en.md">English</a></p>
 
-# duo_bridge — Bezzera-Duo-Busbrücke (ESPHome-External-Component)
+# duo_bridge — Bezzera-Duo-Busbrücke (ESPHome-External-Komponente)
 
-Eine ESPHome-Component, die **beide UART-Hubs der geteilten CN6-Leitung**
-einer Bezzera Duo / Matrix (Display-Seite + Mainboard-Seite) besitzt und das
-`pump()` der Arduino-Bridge nachbildet:
+Eine ESPHome-Komponente, die **beide UART-Schnittstellen der geteilten
+CN6-Leitung** einer Bezzera Duo / Matrix (Display-Seite + Mainboard-Seite)
+steuert und die `pump()`-Funktion der Arduino-Bridge nachbildet:
 
 - **transparentes Relay** in beide Richtungen — das Mainboard bleibt der Chef
   der Mini-DGUS-Leitung, das physische Display funktioniert unverändert weiter;
@@ -25,7 +25,7 @@ einer Bezzera Duo / Matrix (Display-Seite + Mainboard-Seite) besitzt und das
 
 ## Voraussetzungen
 
-- **ESPHome ≥ 2026.12.0** (Untergrenze: die Component nutzt
+- **ESPHome ≥ 2026.12.0** (Untergrenze: die Komponente nutzt
   `PayloadLengthU16BE` und `uart.claim_exclusive`; validiert auf 2026.12.2).
   In der eigenen Konfiguration `esphome: min_version: "2026.12.0"` setzen.
 - Ein ESP32-Board mit zwei freien UARTs — für die Referenz-Boards gibt es
@@ -34,8 +34,8 @@ einer Bezzera Duo / Matrix (Display-Seite + Mainboard-Seite) besitzt und das
 
 ## Installation
 
-Die Component von GitHub mit **gepinntem Tag** und `refresh: never` einbinden,
-damit Component-Ref und ESPHome-Version beide gepinnt sind und der Build
+Die Komponente von GitHub mit **gepinntem Tag** und `refresh: never` einbinden,
+damit Komponenten-Ref und ESPHome-Version beide gepinnt sind und der Build
 reproduzierbar bleibt (kein Klonen nötig):
 
 ```yaml
@@ -45,14 +45,14 @@ external_components:
     refresh: never
 ```
 
-`components: [duo_bridge]` zieht nur diese Component hinein; `refresh: never`
+`components: [duo_bridge]` zieht nur diese Komponente hinein; `refresh: never`
 verhindert, dass ESPHome die Ref bei jedem Build neu holt.
 
 ## Minimal-Konfiguration (AtomS3-Lite-Verdrahtung)
 
 Vollständige, kopierbare Konfiguration für die AtomS3 Lite (Pins pro Board
 nach den Tabellen unten tauschen). Die leeren Plattform-Abschnitte sind
-erforderlich — die Entities der Component registrieren sich auf ihnen. Jede
+erforderlich — die Entities der Komponente registrieren sich auf ihnen. Jede
 Entity existiert out of the box mit deutschem Standardnamen; umbenennen z. B.
 via `kaffee_temp: {name: ...}`.
 
@@ -72,7 +72,7 @@ external_components:
     components: [duo_bridge]
     refresh: never
 
-# Eine duo_bridge-Instanz besitzt beide Hubs — kein YAML-Byte-Routing.
+# Eine duo_bridge-Instanz steuert beide UART-Schnittstellen — kein YAML-Byte-Routing.
 # Puffergrößen nach der Machbarkeits-Recherche: rx 512–1024;
 # tx_buffer_size muss gesetzt sein (>=256), sonst blockiert ein Write
 # ab >=128 Bytes die Schleife.
@@ -173,7 +173,7 @@ Jede Option trägt einen Doc-String im Schema (`Marker.description`, siehe
 
 | Option | Pflicht | Default | Beschreibung |
 |---|---|---|---|
-| `id` | nein | auto | Component-ID; genau eine `duo_bridge`-Instanz besitzt beide UART-Hubs. |
+| `id` | nein | auto | Komponenten-ID; genau eine `duo_bridge`-Instanz steuert beide UART-Schnittstellen. |
 | `display_uart_id` | **ja** | — | `uart:`-id auf der Display-Seite der geteilten CN6-Leitung; exklusiv beansprucht. |
 | `mainboard_uart_id` | **ja** | — | `uart:`-id auf der Mainboard-Seite; exklusiv beansprucht. |
 | `frame_log` | nein | `false` | Jeden dekodierten gesnifferten Rahmen debug-gen loggen (Richtung, VP/Kommando, Nutzdaten hex). |
@@ -257,7 +257,7 @@ einen Button, der die „Datum und Uhrzeit“-Sequenz des Displays ausführt
 
 ### Events: `on_shot_done` / `on_ready`
 
-Component-Trigger, die **einmal pro Zustandsübergang** feuern (Spec-User-Story
+Komponenten-Trigger, die **einmal pro Zustandsübergang** feuern (Spec-User-Story
 22 — Parität zum MQTT-Topic `ereignis` der Arduino-Bridge):
 
 | Trigger | Feuert, wenn | Arduino-`ereignis`-Wert |
@@ -265,8 +265,8 @@ Component-Trigger, die **einmal pro Zustandsübergang** feuern (Spec-User-Story
 | `on_shot_done` | ein Bezug endet (Ausgabe-Seite x06 > 1,5 s leer) | `bezug_fertig` |
 | `on_ready` | die Maschine 60 s lang Brühtemperatur hält | `bereit`-Zustand |
 
-Die Firmware erkennt nur; die Verdrahtung lebt in Home Assistant (die Component
-ist by design ohne `event:`-Plattform — 2026.12 stellt Component-Events als
+Die Firmware erkennt nur; die Verdrahtung lebt in Home Assistant (die Komponente
+ist by design ohne `event:`-Plattform — 2026.12 stellt Komponenten-Events als
 Trigger bereit):
 
 ```yaml
@@ -286,7 +286,7 @@ durchflussbasiert (Brew by Weight) und mit dem Waagen-Entity-Set zurückgestellt
 
 ## Validieren
 
-Vom Repo-Root (Component lokal eingebunden):
+Vom Repo-Root (Komponente lokal eingebunden):
 
 ```sh
 esphome config components/duo_bridge/atom-s3-lite.yaml
