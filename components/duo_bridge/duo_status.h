@@ -67,12 +67,20 @@ inline std::vector<Step> machine_steps(bool an, int sprache) {
 
 // Uhr stellen wie ueber die Seite "Datum und Uhrzeit" (profile.h uhrStellen):
 // Tastencode 23 -> Seite x57 -> Mainboard schreibt alte Werte -> 400 ms ->
-// neu hinein (0x002E: Stunde Minute Tag Monat Jahr) -> 150 ms -> OK.
-inline std::vector<Step> clock_steps(int sprache, int jj, int mm, int tt, int hh, int mi) {
+// neu hinein (VP 0x002E: Stunde Minute Tag Monat Jahr) -> 150 ms -> OK.
+// ClockTime statt fuenf nackter ints — keine Vertauschungsgefahr ueber
+// clock_steps / uhr_stellen / Button hinweg.
+struct ClockTime {
+  int jahr = 0, monat = 0, tag = 0, stunde = 0, minute = 0;
+};
+
+inline std::vector<Step> clock_steps(int sprache, const ClockTime &zeit) {
   return {
       {0, vp_write_frame(0x0000, {23})},
       {0, page_frame((uint16_t)(sprache + 57))},
-      {400, vp_write_frame(0x002E, {(uint16_t)hh, (uint16_t)mi, (uint16_t)tt, (uint16_t)mm, (uint16_t)jj})},
+      {400,
+       vp_write_frame(0x002E, {(uint16_t) zeit.stunde, (uint16_t) zeit.minute, (uint16_t) zeit.tag,
+                               (uint16_t) zeit.monat, (uint16_t) zeit.jahr})},
       {150, vp_write_frame(0x0002, {1})},
   };
 }
@@ -130,7 +138,7 @@ class DuoMachineState {
   bool machine_on() const { return mainboard_lebt() && !im_standby() && (seite_ >= 0 || tastenwert_ >= 0); }
   bool bereit() const { return nah_seit_ != 0 && clock_() - nah_seit_ > 60000; }
   bool shot_laeuft() const { return shot_; }
-  // Gesamtbezüge der Maschine — NaN bis das Mainboard sie erstmals gemeldet
+  // Gesamtbezuege der Maschine — NaN bis das Mainboard sie erstmals gemeldet
   // hat (VP 0x0082, Technikmenue; Parity ha_mqtt.h haZustand: null, nicht 0).
   float bezuege_maschine() const {
     return maschine_basis_ ? (float)(maschine_basis_ + bezuege_seit_basis_) : NAN;
@@ -200,7 +208,7 @@ class DuoMachineState {
       shot_ = true;
       shot_start_ms_ = clock_();
       weg_seit_ms_ = 0;
-      // Der Ausgabezähler (VP 0x0059, Sekunden seit Start) laeuft mit jedem
+      // Der Ausgabezaehler (VP 0x0059, Sekunden seit Start) laeuft mit jedem
       // Bezug neu — ein alter Wert soll keinen kurzen Bezug zaehlen lassen.
       vps_.erase(0x0059);
       return;
@@ -215,8 +223,9 @@ class DuoMachineState {
       weg_seit_ms_ = clock_();
     if (clock_() - weg_seit_ms_ <= 1500)
       return;
-    // Ende (shots.h shotBeenden): 1,5 s fueraus; Dauer aus dem Zaehlerswort,
-    // sonst vergangene Zeit; unter 5 s ist Spuelen, nicht Bezug.
+    // Ende (shots.h shotBeenden): endet 1,5 s nach Verlassen der
+    // Ausgabe-Seite; Dauer aus dem Zaehlerwort, sonst vergangene Zeit;
+    // unter 5 s ist Spuelen, nicht Bezug.
     shot_ = false;
     weg_seit_ms_ = 0;
     uint16_t zaehler = wort(0x0059);

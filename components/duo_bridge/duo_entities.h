@@ -32,17 +32,33 @@ enum DuoValue {
   DUO_VALUE_ALARM_TEXT,    // Alarmtext ("", wenn kein Alarm)
   DUO_VALUE_ALARM,         // Alarm aktiv
   DUO_VALUE_BEREIT,        // Maschine bereit (60 s am Sollwert)
-  DUO_VALUE_BEZUG,         // Bezug läuft (Ausgabe-Seite x06)
+  DUO_VALUE_BEZUG,         // Bezug laeuft (Ausgabe-Seite x06)
   DUO_VALUE_MASCHINE_AN,   // Maschine ein
-  DUO_VALUE_BEZUEGE,       // Bezüge Maschine (total)
+  DUO_VALUE_BEZUEGE,       // Bezuege Maschine (total)
   DUO_VALUE_LETZTE_DAUER,  // Dauer des letzten Bezugs in s
 };
 
-class DuoValueSensor : public sensor::Sensor, public PollingComponent {
+// Shared polling base for the value entities: holds bridge + value and funnels
+// update() into a per-entity publish() — the three DuoValue*Sensor classes
+// differ only in the entity base and the publish extraction, so the polling
+// plumbing lives here once. update() overrides PollingComponent::update()
+// through this base; the Python class declarations still list the entity base
+// + cg.PollingComponent (both remain bases of every concrete entity).
+class DuoValuePoller : public PollingComponent {
  public:
-  DuoValueSensor(DuoBridge *bridge, DuoValue value) : bridge_(bridge), value_(value) {}
-  void update() override {
-    const duo::DuoMachineState &m = this->bridge_->machine();
+  DuoValuePoller(DuoBridge *bridge, DuoValue value) : bridge_(bridge), value_(value) {}
+  void update() override { this->publish(this->bridge_->machine()); }
+  virtual void publish(const duo::DuoMachineState &m) = 0;
+
+ protected:
+  DuoBridge *bridge_;
+  DuoValue value_;
+};
+
+class DuoValueSensor : public sensor::Sensor, public DuoValuePoller {
+ public:
+  DuoValueSensor(DuoBridge *bridge, DuoValue value) : DuoValuePoller(bridge, value) {}
+  void publish(const duo::DuoMachineState &m) override {
     switch (this->value_) {
       case DUO_VALUE_KAFFEE: this->publish_state(m.temp_kaffee()); break;
       case DUO_VALUE_SERVICE: this->publish_state(m.temp_service()); break;
@@ -54,34 +70,24 @@ class DuoValueSensor : public sensor::Sensor, public PollingComponent {
     }
   }
   void dump_config() override { ESP_LOGCONFIG("duo_bridge", "DuoValueSensor"); }
-
- protected:
-  DuoBridge *bridge_;
-  DuoValue value_;
 };
 
-class DuoValueTextSensor : public text_sensor::TextSensor, public PollingComponent {
+class DuoValueTextSensor : public text_sensor::TextSensor, public DuoValuePoller {
  public:
-  DuoValueTextSensor(DuoBridge *bridge, DuoValue value) : bridge_(bridge), value_(value) {}
-  void update() override {
-    const duo::DuoMachineState &m = this->bridge_->machine();
+  DuoValueTextSensor(DuoBridge *bridge, DuoValue value) : DuoValuePoller(bridge, value) {}
+  void publish(const duo::DuoMachineState &m) override {
     if (this->value_ == DUO_VALUE_STATUS)
       this->publish_state(m.status_text());
     else
       this->publish_state(m.alarm_text() ? m.alarm_text() : "");
   }
   void dump_config() override { ESP_LOGCONFIG("duo_bridge", "DuoValueTextSensor"); }
-
- protected:
-  DuoBridge *bridge_;
-  DuoValue value_;
 };
 
-class DuoValueBinarySensor : public binary_sensor::BinarySensor, public PollingComponent {
+class DuoValueBinarySensor : public binary_sensor::BinarySensor, public DuoValuePoller {
  public:
-  DuoValueBinarySensor(DuoBridge *bridge, DuoValue value) : bridge_(bridge), value_(value) {}
-  void update() override {
-    const duo::DuoMachineState &m = this->bridge_->machine();
+  DuoValueBinarySensor(DuoBridge *bridge, DuoValue value) : DuoValuePoller(bridge, value) {}
+  void publish(const duo::DuoMachineState &m) override {
     switch (this->value_) {
       case DUO_VALUE_ALARM: this->publish_state(m.alarm_text() != nullptr); break;
       case DUO_VALUE_BEREIT: this->publish_state(m.bereit()); break;
@@ -91,14 +97,10 @@ class DuoValueBinarySensor : public binary_sensor::BinarySensor, public PollingC
     }
   }
   void dump_config() override { ESP_LOGCONFIG("duo_bridge", "DuoValueBinarySensor"); }
-
- protected:
-  DuoBridge *bridge_;
-  DuoValue value_;
 };
 
 // Maschine an/aus wie die Display-Tasten (Tastencode 1/0 + Start-/Standby-Seite).
-// Der Zustand wird laufend aus der Leitung nachgeführt (pollend), write_state
+// Der Zustand wird laufend aus der Leitung nachgefuehrt (pollend), write_state
 // injiziert die Tasten und meldet optimistisch.
 class DuoMachineSwitch : public switch::Switch, public PollingComponent {
  public:
@@ -146,8 +148,15 @@ class DuoClockButton : public button::Button {
   void press_action() override {
     if (!this->bridge_ || !this->stunde_ || !this->minute_ || !this->tag_ || !this->monat_ || !this->jahr_)
       return;
-    this->bridge_->uhr_stellen((int) this->jahr_->state, (int) this->monat_->state, (int) this->tag_->state,
-                               (int) this->stunde_->state, (int) this->minute_->state);
+    // Named struct instead of five bare ints — no swap hazard between the
+    // number entities, clock_steps and uhr_stellen.
+    duo::ClockTime zeit;
+    zeit.jahr = (int) this->jahr_->state;
+    zeit.monat = (int) this->monat_->state;
+    zeit.tag = (int) this->tag_->state;
+    zeit.stunde = (int) this->stunde_->state;
+    zeit.minute = (int) this->minute_->state;
+    this->bridge_->uhr_stellen(zeit);
   }
   void dump_config() override { ESP_LOGCONFIG("duo_bridge", "DuoClockButton"); }
 

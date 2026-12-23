@@ -63,8 +63,8 @@ void DuoBridge::maschine_schalten(bool an) { this->queue_steps(duo::machine_step
 
 void DuoBridge::tastendruck(int code, int page) { this->queue_steps(duo::keypress_steps(code, page)); }
 
-void DuoBridge::uhr_stellen(int jj, int mm, int tt, int hh, int mi) {
-  this->queue_steps(duo::clock_steps(this->machine_.sprache(), jj, mm, tt, hh, mi));
+void DuoBridge::uhr_stellen(const duo::ClockTime &zeit) {
+  this->queue_steps(duo::clock_steps(this->machine_.sprache(), zeit));
 }
 
 void DuoBridge::queue_steps(std::vector<duo::Step> steps) {

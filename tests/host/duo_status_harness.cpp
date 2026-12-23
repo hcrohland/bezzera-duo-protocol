@@ -155,7 +155,7 @@ static void test_injection_frames() {
               "0|c6 a5 05 82 00 00 00 00; 0|c6 a5 04 80 03 00 64");
   // Uhr stellen (parity uhrStellen): code 23 -> Seite x57 -> 400 ms ->
   // w 0x002E (Stunde Minute Tag Monat Jahr) -> 150 ms -> OK (0x0002 = 1).
-  check_steps(duo::clock_steps(100, 26, 12, 23, 14, 30),
+  check_steps(duo::clock_steps(100, {26, 12, 23, 14, 30}),
               "0|c6 a5 05 82 00 00 00 17; 0|c6 a5 04 80 03 00 9d; "
               "400|c6 a5 0d 82 00 2e 00 0e 00 1e 00 17 00 0c 00 1a; 150|c6 a5 05 82 00 02 00 01");
   // Tastencode only (no page): code 53.

@@ -62,7 +62,7 @@ class DuoBridge : public Component {
   // sequence refuses new ones, parity with ablaufLaeuft):
   void maschine_schalten(bool an);
   void tastendruck(int code, int page);
-  void uhr_stellen(int jj, int mm, int tt, int hh, int mi);
+  void uhr_stellen(const duo::ClockTime &zeit);
 
   // Events (spec US22; parity with the Arduino bridge's ereignis topic:
   // bezug_fertig -> on_shot_done, ready -> on_ready). Fired once per state

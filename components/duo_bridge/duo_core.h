@@ -166,14 +166,8 @@ class DuoRelay {
   // far side — mirrors the Arduino bridge's 5 ms stall flush, so no byte is
   // ever held back at end of stream.
   void flush() {
-    for (size_t s = 0; s < 2; s++) {
-      SideState &st = sync_[s];
-      if (!st.pending.empty()) {
-        emit(other(static_cast<Side>(s)), st.pending.data(), st.pending.size());
-        st.pending.clear();
-        st.sync.reset();
-      }
-    }
+    for (size_t s = 0; s < 2; s++)
+      flush_side(s);
   }
 
   // Arduino pump(): an unfinished frame goes out raw after 5 ms of silence
@@ -181,14 +175,9 @@ class DuoRelay {
   // loop pass, after feeding both UARTs.
   void flush_stalled() {
     uint32_t now = clock_();
-    for (size_t s = 0; s < 2; s++) {
-      SideState &st = sync_[s];
-      if (!st.pending.empty() && now - last_byte_ms_[s] > kStallMs) {
-        emit(other(static_cast<Side>(s)), st.pending.data(), st.pending.size());
-        st.pending.clear();
-        st.sync.reset();
-      }
-    }
+    for (size_t s = 0; s < 2; s++)
+      if (!sync_[s].pending.empty() && now - last_byte_ms_[s] > kStallMs)
+        flush_side(s);
   }
 
   void feed(Side side, uint8_t b) {
@@ -198,19 +187,13 @@ class DuoRelay {
     st.sync.feed(b, &info);  // decode; completion detected via pending below
 
     if (st.pending.empty()) {
-      if (DuoFrameSync::isHeaderCandidate(b))
-        st.pending.push_back(b);
-      else if (output_)
-        emit(other(side), &b, 1);
+      start_or_stray(side, b);
       return;
     }
     if (st.pending.size() == 1 && b != 0xA5) {
       emit(other(side), &st.pending[0], 1);  // candidate was a stray
       st.pending.clear();
-      if (DuoFrameSync::isHeaderCandidate(b))
-        st.pending.push_back(b);
-      else if (output_)
-        emit(other(side), &b, 1);
+      start_or_stray(side, b);
       return;
     }
     st.pending.push_back(b);
@@ -237,6 +220,25 @@ class DuoRelay {
   static size_t idx(Side s) { return s == Side::kDisplay ? 0 : 1; }
   void emit(Side dest, const uint8_t *data, size_t n) {
     if (output_) output_(dest, data, n);
+  }
+  // Pending bytes out raw to the far side, parser reset — the shared body of
+  // flush() and flush_stalled().
+  void flush_side(size_t s) {
+    SideState &st = sync_[s];
+    if (st.pending.empty())
+      return;
+    emit(other(static_cast<Side>(s)), st.pending.data(), st.pending.size());
+    st.pending.clear();
+    st.sync.reset();
+  }
+  // A byte with no frame pending: a header candidate starts a new frame,
+  // anything else is a stray passed through upstream (feed() entry, and
+  // after a flushed stray candidate).
+  void start_or_stray(Side side, uint8_t b) {
+    if (DuoFrameSync::isHeaderCandidate(b))
+      sync_[idx(side)].pending.push_back(b);
+    else
+      emit(other(side), &b, 1);
   }
   // Port of the Arduino bridge's eigeneAntwort: a reply whose cmd+adresse
   // matches a remembered read (within the window) is the bridge's own —

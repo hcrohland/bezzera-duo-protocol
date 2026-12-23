@@ -194,7 +194,7 @@ class StoerungsReparaturTests(KernTestBase):
         self.assertGreater(anzahl, 20, "zu wenige Rahmen gestoert")
         for seite in ("display", "mainboard"):
             self.assertEqual(m["frames"][seite], sauber["frames"][seite],
-                             f"Rahmenzahl {seite} durch Stoörung geaendert")
+                             f"Rahmenzahl {seite} durch Stoerung geaendert")
             self.assertEqual(m["cmds"][seite], sauber["cmds"][seite])
         self.assertEqual(m["repaired"]["display"], anzahl,
                          "Reparaturzahl != Anzahl gestoerter Kopfbytes")
