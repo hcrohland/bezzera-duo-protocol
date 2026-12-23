@@ -7,7 +7,8 @@ core (#13), the bus-owning runtime — relay/sniff loop, Override injection,
 own-request filtering (#14) — observable sniffed frames via ``frame_log``
 (#16) — and the native entities (#15): the Arduino MQTT layer's
 machine-state entities as sensor/text_sensor/binary_sensor/switch/button,
-polling the machine state decoded from the sniffed frames.
+polling the machine state decoded from the sniffed frames, plus the
+``on_shot_done``/``on_ready`` event triggers (spec US22).
 
 ESPHome floor: 2026.12.0 (needs ``PayloadLengthU16BE`` and
 ``uart.claim_exclusive``; see docs/research/esphome-baseline.md on branch
@@ -21,6 +22,7 @@ in the schemas carries a doc string (voluptuous ``Marker.description``,
 attached by ``_doc``) for schema-doc readers (issue #18, user story 16).
 """
 
+import esphome.automation as automation
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import (
@@ -72,6 +74,8 @@ CONF_MAINBOARD_UART_ID = "mainboard_uart_id"
 CONF_FRAME_LOG = "frame_log"
 CONF_STATUS_POLL_INTERVAL = "status_poll_interval"
 CONF_KEYPRESSES = "keypresses"
+CONF_ON_SHOT_DONE = "on_shot_done"
+CONF_ON_READY = "on_ready"
 # Entity name overrides — every entity exists out of the box with its
 # German default name (parity with the Arduino HA discovery), the keys only
 # rename.
@@ -102,6 +106,14 @@ DUO_VALUE = {
     "bezuege": DuoValue.DUO_VALUE_BEZUEGE,
     "letzter_dauer": DuoValue.DUO_VALUE_LETZTE_DAUER,
 }
+
+# Events (spec US22, parity with the Arduino ereignis topic): the component
+# fires them on state transitions; the automations wire HA-side actions
+# (notify, homeassistant.event, ...).
+_CALLBACK_AUTOMATIONS = (
+    automation.CallbackAutomation(CONF_ON_SHOT_DONE, "add_on_shot_done_callback"),
+    automation.CallbackAutomation(CONF_ON_READY, "add_on_ready_callback"),
+)
 
 
 def _doc(marker, text):
@@ -297,6 +309,17 @@ CONFIG_SCHEMA = cv.Schema(
             "jahr) plus the 'Uhr stellen' button run the display's 'Datum und "
             "Uhrzeit' sequence (code 23 -> page x57 -> VP 0x002E -> OK).",
         ): CLOCK_SCHEMA,
+        _doc(
+            cv.Optional(CONF_ON_SHOT_DONE),
+            "Fired when a shot ends (parity: the Arduino ereignis value "
+            "'bezug_fertig'). Wire HA-side actions — e.g. a notify service — "
+            "here; the firmware only detects.",
+        ): automation.validate_automation({}),
+        _doc(
+            cv.Optional(CONF_ON_READY),
+            "Fired when the machine reaches brew temperature and holds it for "
+            "60 s (parity: the 'bereit' state). Wire HA-side actions here.",
+        ): automation.validate_automation({}),
     }
 )
 
@@ -429,3 +452,6 @@ async def to_code(config):
     cg.add(clock_btn.set_bridge(var))
     for key in ("stunde", "minute", "tag", "monat", "jahr"):
         cg.add(getattr(clock_btn, f"set_{key}")(nums[key]))
+
+    # Events: on_shot_done / on_ready automations (spec US22).
+    await automation.build_callback_automations(var, config, _CALLBACK_AUTOMATIONS)

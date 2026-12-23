@@ -16,7 +16,8 @@ bridge's `pump()`:
 - **native ESPHome entities** — machine state (boiler temperatures, pressures,
   shot counter, state/alarm texts, on/off) as `sensor`/`text_sensor`/
   `binary_sensor`/`switch`, decoded from the sniffed VP `0x0050` status block
-  and kept fresh by a status poll. No firmware UI: dashboards, automations and
+  and kept fresh by a status poll; **events** `on_shot_done`/`on_ready` for
+  HA-side notification wiring. No firmware UI: dashboards, automations and
   notifications live in Home Assistant.
 
 ## Requirements
@@ -169,6 +170,8 @@ Every option carries a doc string in the schema (`Marker.description`, see
 | `mainboard_uart_id` | **yes** | — | `uart:` id on the mainboard side; claimed exclusively. |
 | `frame_log` | no | `false` | Debug-log every decoded sniffed frame (direction, VP/cmd, payload hex). |
 | `status_poll_interval` | no | `5` | Seconds between the bridge's own VP `0x0050` status polls. |
+| `on_shot_done` | no | — | Trigger fired when a shot ends (automations, e.g. HA notify). |
+| `on_ready` | no | — | Trigger fired when the machine reaches brew temperature (automations). |
 
 ### Machine-state entities
 
@@ -221,6 +224,34 @@ Clock settable from Home Assistant: five numbers (`stunde` 0–23, `minute`
 0–59, `tag` 1–31, `monat` 1–12, `jahr` 0–99) plus the **Uhr stellen** button,
 which runs the display's "Datum und Uhrzeit" sequence (code 23 → page x57 →
 VP `0x002E` → OK). Rename via e.g. `clock: {stunde: {name: ...}}`.
+
+### Events: `on_shot_done` / `on_ready`
+
+Component triggers fired **once per state transition** (spec user story 22 —
+parity with the Arduino bridge's `ereignis` MQTT topic):
+
+| Trigger | Fires when | Arduino `ereignis` value |
+|---|---|---|
+| `on_shot_done` | a shot ends (Ausgabe page x06 left > 1.5 s) | `bezug_fertig` |
+| `on_ready` | the machine holds brew temperature for 60 s | `bereit` state |
+
+The firmware only detects; wiring lives in Home Assistant (the component is
+`event:`-platform-free by design — 2026.12 exposes component events as
+triggers):
+
+```yaml
+duo_bridge:
+  on_shot_done:
+    - homeassistant.event:
+        event: esphome.duo_shot_done   # then: HA automation -> ntfy/Telegram
+  on_ready:
+    - notify:
+        - platform: ntfy
+          message: "Duo is ready"
+```
+
+`bezug_start` and `ziel_erreicht` are not fired: both are scale/flow-based
+(Brew by Weight) and deferred with the scale entity set (see below).
 
 ## Validate
 

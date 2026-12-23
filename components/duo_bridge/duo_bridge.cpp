@@ -41,6 +41,16 @@ void DuoBridge::loop() {
   this->relay_.flush_stalled();
   this->machine_.tick();
   this->run_pending();
+  // Event edges (US22): fired once per transition — shot ends (shot_laeuft
+  // falls), machine becomes ready (bereit rises).
+  bool shot = this->machine_.shot_laeuft();
+  if (this->prev_shot_ && !shot)
+    this->on_shot_done_callback_.call();
+  this->prev_shot_ = shot;
+  bool bereit = this->machine_.bereit();
+  if (!this->prev_bereit_ && bereit)
+    this->on_ready_callback_.call();
+  this->prev_bereit_ = bereit;
   uint32_t now = millis();
   if (now - this->last_poll_ms_ >= this->poll_interval_ms_) {
     this->last_poll_ms_ = now;

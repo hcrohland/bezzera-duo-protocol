@@ -57,6 +57,13 @@ duo_bridge:
   # Off by default; remove to silence (with the observer unset the relay path
   # costs nothing).
   frame_log: true
+  # Events (parity with the Arduino ereignis topic): fired once per state
+  # transition — replace the logger actions with notify / homeassistant.event
+  # to wire notifications in HA.
+  on_shot_done:
+    - logger.log: Duo shot done
+  on_ready:
+    - logger.log: Duo machine ready
   # The component's entities register on the standard platforms below; an
   # empty section is enough (every entity has a German default name —
   # rename via e.g. `kaffee_temp: {name: ...}`).

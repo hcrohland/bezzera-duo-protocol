@@ -13,6 +13,7 @@
 #include "duo_status.h"
 #include "esphome/components/uart/uart.h"
 #include "esphome/core/component.h"
+#include "esphome/core/helpers.h"  // LazyCallbackManager (on_shot_done / on_ready)
 
 namespace esphome {
 namespace duo_bridge {
@@ -63,6 +64,21 @@ class DuoBridge : public Component {
   void tastendruck(int code, int page);
   void uhr_stellen(int jj, int mm, int tt, int hh, int mi);
 
+  // Events (spec US22; parity with the Arduino bridge's ereignis topic:
+  // bezug_fertig -> on_shot_done, ready -> on_ready). Fired once per state
+  // transition from loop(): on_shot_done when a shot ends, on_ready when
+  // the machine holds brew temperature. The firmware only detects — wire
+  // notifications (ntfy, Telegram, ...) in HA via the on_shot_done /
+  // on_ready automations.
+  // bezug_start / ziel_erreicht stay with the scale set (flow/weight based,
+  // deferred — see README).
+  template<typename F> void add_on_shot_done_callback(F &&callback) {
+    this->on_shot_done_callback_.add(std::forward<F>(callback));
+  }
+  template<typename F> void add_on_ready_callback(F &&callback) {
+    this->on_ready_callback_.add(std::forward<F>(callback));
+  }
+
  protected:
   // Drain one UART's buffered RX bytes into the relay. Only bytes already
   // buffered are taken (never spin); the loop stays under the 50 ms blocking
@@ -76,6 +92,8 @@ class DuoBridge : public Component {
   uart::UARTComponent *mainboard_uart_ = nullptr;  // mainboard TX in, display RXD out
   FrameObserver observer_;
   duo::DuoMachineState machine_;
+  LazyCallbackManager<void()> on_shot_done_callback_, on_ready_callback_;
+  bool prev_shot_ = false, prev_bereit_ = false;  // event edges (fired once per transition)
   uint32_t poll_interval_ms_ = 5000;
   uint32_t last_poll_ms_ = 0;
   std::vector<duo::Step> pending_;
