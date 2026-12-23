@@ -128,7 +128,11 @@ class DuoMachineState {
   bool machine_on() const { return mainboard_lebt() && !im_standby() && (seite_ >= 0 || tastenwert_ >= 0); }
   bool bereit() const { return nah_seit_ != 0 && clock_() - nah_seit_ > 60000; }
   bool shot_laeuft() const { return shot_; }
-  uint32_t bezuege_maschine() const { return maschine_basis_ ? maschine_basis_ + bezuege_seit_basis_ : 0; }
+  // Gesamtbezüge der Maschine — NaN bis das Mainboard sie erstmals gemeldet
+  // hat (VP 0x0082, Technikmenue; Parity ha_mqtt.h haZustand: null, nicht 0).
+  float bezuege_maschine() const {
+    return maschine_basis_ ? (float)(maschine_basis_ + bezuege_seit_basis_) : NAN;
+  }
   float letzte_bezug_dauer() const { return letzte_dauer_; }
   int sprache() const { return seite_ >= 0 && seite_ < 300 ? (seite_ / 100) * 100 : 100; }
 

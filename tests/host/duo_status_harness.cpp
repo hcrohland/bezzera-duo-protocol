@@ -180,9 +180,11 @@ static void test_shot_cycle() {
   r.tick();
   CHECK(!r.st.shot_laeuft(), "shot should have ended");
   CHECK(r.st.letzte_bezug_dauer() == 27.0f, "letzte_dauer %f != 27", r.st.letzte_bezug_dauer());
-  // Parity (shots.h bezuegeMaschine): 0, bis die Maschine die Gesamtzahl
-  // gemeldet hat (VP 0x0082, Technikmenue).
-  CHECK(r.st.bezuege_maschine() == 0, "bezuege %u != 0 before basis is known", r.st.bezuege_maschine());
+  // Parity (ha_mqtt.h haZustand): null — also NaN/unbekannt — bis die
+  // Maschine die Gesamtzahl gemeldet hat (VP 0x0082, Technikmenue). Eine
+  // erfundene 0 waere ein echter Messwert und verfaelscht total_increasing.
+  CHECK(std::isnan(r.st.bezuege_maschine()), "bezuege %f should be NaN before basis is known",
+        (double) r.st.bezuege_maschine());
   // Short dispense (< 5 s, no duration word): group rinse, not counted.
   r.feedMainboard(PAGE_MB(106));
   r.tick();
@@ -190,18 +192,18 @@ static void test_shot_cycle() {
   r.advance(1501);
   r.tick();
   CHECK(!r.st.shot_laeuft(), "short shot should have ended");
-  CHECK(r.st.bezuege_maschine() == 0, "short shot must not be counted");
+  CHECK(std::isnan(r.st.bezuege_maschine()), "short shot must not be counted");
   CHECK(r.st.letzte_bezug_dauer() == 27.0f, "short shot must not overwrite letzte_dauer");
   // Machine total counter: mainboard writes VP 0x0082 (Technikmenue).
   r.feedMainboard("c6 a5 05 82 00 82 04 d2");  // 1234
-  CHECK(r.st.bezuege_maschine() == 1234, "bezuege %u != 1234", r.st.bezuege_maschine());
+  CHECK(r.st.bezuege_maschine() == 1234.0f, "bezuege %f != 1234", (double) r.st.bezuege_maschine());
   r.feedMainboard(PAGE_MB(106));
   r.tick();
   r.feedDisplay("c6 a5 06 83 00 59 01 00 1b");
   r.feedMainboard(PAGE_MB(101));
   r.advance(1501);
   r.tick();
-  CHECK(r.st.bezuege_maschine() == 1235, "bezuege %u != 1235", r.st.bezuege_maschine());
+  CHECK(r.st.bezuege_maschine() == 1235.0f, "bezuege %f != 1235", (double) r.st.bezuege_maschine());
 }
 
 static void test_bereit() {
