@@ -20,10 +20,14 @@ void DuoBridge::setup() {
   });
   this->relay_.set_frame_handler(
       [this](duo::DuoRelay::Side source, const uint8_t *frame, size_t n, const duo::FrameInfo &info) {
+        // Always: feed the machine state (own-request replies included — the
+        // Arduino vpTabelle works the same way). Then the user observer.
+        this->machine_.feed(source, frame, n);
         if (this->observer_ != nullptr)
           this->observer_(source, frame, n, info);
       });
   this->relay_.set_clock([] { return millis(); });
+  this->machine_.set_clock([] { return millis(); });
   ESP_LOGI(TAG, "duo_bridge relay ready (display uart %p, mainboard uart %p)",
            static_cast<void *>(this->display_uart_), static_cast<void *>(this->mainboard_uart_));
 }
@@ -35,6 +39,44 @@ void DuoBridge::loop() {
   this->pump(duo::DuoRelay::Side::kDisplay, this->display_uart_);
   this->pump(duo::DuoRelay::Side::kMainboard, this->mainboard_uart_);
   this->relay_.flush_stalled();
+  this->machine_.tick();
+  this->run_pending();
+  uint32_t now = millis();
+  if (now - this->last_poll_ms_ >= this->poll_interval_ms_) {
+    this->last_poll_ms_ = now;
+    std::vector<uint8_t> poll = duo::vp_read_frame(0x0050, 9);
+    this->send_to_display(poll.data(), poll.size());
+  }
+}
+
+void DuoBridge::maschine_schalten(bool an) { this->queue_steps(duo::machine_steps(an, this->machine_.sprache())); }
+
+void DuoBridge::tastendruck(int code, int page) { this->queue_steps(duo::keypress_steps(code, page)); }
+
+void DuoBridge::uhr_stellen(int jj, int mm, int tt, int hh, int mi) {
+  this->queue_steps(duo::clock_steps(this->machine_.sprache(), jj, mm, tt, hh, mi));
+}
+
+void DuoBridge::queue_steps(std::vector<duo::Step> steps) {
+  if (!this->pending_.empty()) {
+    ESP_LOGW(TAG, "Injektion abgewiesen — es läuft schon eine Sequenz");
+    return;
+  }
+  uint32_t base = millis();
+  this->pending_ = std::move(steps);
+  this->pending_base_ms_ = base;
+  this->run_pending();  // delay-0 frames go out immediately
+}
+
+void DuoBridge::run_pending() {
+  if (this->pending_.empty())
+    return;
+  uint32_t now = millis();
+  while (!this->pending_.empty() && now - this->pending_base_ms_ >= this->pending_[0].delay_ms) {
+    const duo::Step &s = this->pending_.front();
+    this->send_to_display(s.frame.data(), s.frame.size());
+    this->pending_.erase(this->pending_.begin());
+  }
 }
 
 void DuoBridge::pump(duo::DuoRelay::Side side, uart::UARTComponent *uart) {

@@ -57,5 +57,30 @@ duo_bridge:
   # Off by default; remove to silence (with the observer unset the relay path
   # costs nothing).
   frame_log: true
+  # The component's entities register on the standard platforms below; an
+  # empty section is enough (every entity has a German default name —
+  # rename via e.g. `kaffee_temp: {name: ...}`).
+
+sensor:
+
+binary_sensor:
+
+text_sensor:
+
+switch:
+
+button:
+  # Tastencode injection from the touch configuration (docs/tasten.json):
+  # code goes to VP 0x0000, page is the follow page (optional). Example:
+  # - name: Spuelung
+  #   code: 8
+  #   page: 108
+
+number:
+
+# Clock: the "Uhr stellen" button runs the display's "Datum und Uhrzeit"
+# sequence (code 23 -> page x57 -> VP 0x002E -> OK) with five numbers;
+# defaults apply, rename via e.g. `clock: {stunde: {name: ...}}` under
+# duo_bridge if desired.
 
 logger:

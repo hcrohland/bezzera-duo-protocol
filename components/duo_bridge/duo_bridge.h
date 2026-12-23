@@ -7,8 +7,10 @@
 #pragma once
 
 #include <functional>
+#include <vector>
 
 #include "duo_core.h"
+#include "duo_status.h"
 #include "esphome/components/uart/uart.h"
 #include "esphome/core/component.h"
 
@@ -46,16 +48,38 @@ class DuoBridge : public Component {
   // "eigene Anfrage").
   void send_to_display(const uint8_t *data, size_t n);
 
+  // ── Entities (issue #15) ──────────────────────────────────────────────────
+  // The decoded machine state, fed by every sniffed frame; entities poll it.
+  const duo::DuoMachineState &machine() const { return this->machine_; }
+
+  // Status poll interval in ms: the bridge reads VP 0x0050 itself so the
+  // status stays fresh even where the mainboard's own cadence is unknown
+  // (the reply is consumed by the own-request filter, the observer sees it).
+  void set_status_poll_interval(uint32_t ms) { this->poll_interval_ms_ = ms; }
+
+  // Injection sequences (queued with their Arduino ablauf delays; a running
+  // sequence refuses new ones, parity with ablaufLaeuft):
+  void maschine_schalten(bool an);
+  void tastendruck(int code, int page);
+  void uhr_stellen(int jj, int mm, int tt, int hh, int mi);
+
  protected:
   // Drain one UART's buffered RX bytes into the relay. Only bytes already
   // buffered are taken (never spin); the loop stays under the 50 ms blocking
   // threshold and tx_buffer_size in YAML keeps the relay writes unblocked.
   void pump(duo::DuoRelay::Side side, uart::UARTComponent *uart);
+  void queue_steps(std::vector<duo::Step> steps);
+  void run_pending();
 
   duo::DuoRelay relay_;
   uart::UARTComponent *display_uart_ = nullptr;   // display TXD in, mainboard RX out
   uart::UARTComponent *mainboard_uart_ = nullptr;  // mainboard TX in, display RXD out
   FrameObserver observer_;
+  duo::DuoMachineState machine_;
+  uint32_t poll_interval_ms_ = 5000;
+  uint32_t last_poll_ms_ = 0;
+  std::vector<duo::Step> pending_;
+  uint32_t pending_base_ms_ = 0;
 };
 
 // Frame observer that logs each decoded frame at debug level (issue #16),

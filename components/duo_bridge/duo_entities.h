@@ -1,0 +1,160 @@
+// Native ESPHome entities for the Bezzera Duo bridge (issue #15): the
+// Arduino MQTT layer's machine-state entities (bridge/duo_bridge ha_mqtt.h)
+// as sensor/text_sensor/binary_sensor/switch/button, out of the box with
+// sensible names and device classes. Values come from the pure machine-state
+// core (duo_status.h), fed by the sniffed frames; injections (Maschine
+// an/aus, Tastencode, Uhr stellen) go through the bridge's send_to_display.
+// Scale entities (Gewicht/Durchfluss/Ziel/Tara/…) need scale hardware and
+// are a follow-up — not part of this set.
+#pragma once
+
+#include "duo_bridge.h"
+#include "duo_status.h"
+#include "esphome/components/binary_sensor/binary_sensor.h"
+#include "esphome/components/button/button.h"
+#include "esphome/components/number/number.h"
+#include "esphome/components/sensor/sensor.h"
+#include "esphome/components/switch/switch.h"
+#include "esphome/components/text_sensor/text_sensor.h"
+#include "esphome/core/component.h"
+#include "esphome/core/log.h"
+
+namespace esphome {
+namespace duo_bridge {
+
+// Which machine value a polling entity reports.
+enum DuoValue {
+  DUO_VALUE_KAFFEE,        // Kaffeekessel-Temperatur (Statusblock Wort 3)
+  DUO_VALUE_SERVICE,       // Servicekessel-Temperatur (Wort 4)
+  DUO_VALUE_DRUCK_PUMPE,   // Pumpendruck (Wort 5 / 2)
+  DUO_VALUE_DRUCK_KESSEL,  // Druck Servicekessel (Wort 6 / 4)
+  DUO_VALUE_STATUS,        // Zustand-Text
+  DUO_VALUE_ALARM_TEXT,    // Alarmtext ("", wenn kein Alarm)
+  DUO_VALUE_ALARM,         // Alarm aktiv
+  DUO_VALUE_BEREIT,        // Maschine bereit (60 s am Sollwert)
+  DUO_VALUE_BEZUG,         // Bezug läuft (Ausgabe-Seite x06)
+  DUO_VALUE_MASCHINE_AN,   // Maschine ein
+  DUO_VALUE_BEZUEGE,       // Bezüge Maschine (total)
+  DUO_VALUE_LETZTE_DAUER,  // Dauer des letzten Bezugs in s
+};
+
+class DuoValueSensor : public sensor::Sensor, public PollingComponent {
+ public:
+  DuoValueSensor(DuoBridge *bridge, DuoValue value) : bridge_(bridge), value_(value) {}
+  void update() override {
+    const duo::DuoMachineState &m = this->bridge_->machine();
+    switch (this->value_) {
+      case DUO_VALUE_KAFFEE: this->publish_state(m.temp_kaffee()); break;
+      case DUO_VALUE_SERVICE: this->publish_state(m.temp_service()); break;
+      case DUO_VALUE_DRUCK_PUMPE: this->publish_state(m.druck_pumpe()); break;
+      case DUO_VALUE_DRUCK_KESSEL: this->publish_state(m.druck_kessel()); break;
+      case DUO_VALUE_BEZUEGE: this->publish_state(m.bezuege_maschine()); break;
+      case DUO_VALUE_LETZTE_DAUER: this->publish_state(m.letzte_bezug_dauer()); break;
+      default: break;
+    }
+  }
+  void dump_config() override { ESP_LOGCONFIG("duo_bridge", "DuoValueSensor"); }
+
+ protected:
+  DuoBridge *bridge_;
+  DuoValue value_;
+};
+
+class DuoValueTextSensor : public text_sensor::TextSensor, public PollingComponent {
+ public:
+  DuoValueTextSensor(DuoBridge *bridge, DuoValue value) : bridge_(bridge), value_(value) {}
+  void update() override {
+    const duo::DuoMachineState &m = this->bridge_->machine();
+    if (this->value_ == DUO_VALUE_STATUS)
+      this->publish_state(m.status_text());
+    else
+      this->publish_state(m.alarm_text() ? m.alarm_text() : "");
+  }
+  void dump_config() override { ESP_LOGCONFIG("duo_bridge", "DuoValueTextSensor"); }
+
+ protected:
+  DuoBridge *bridge_;
+  DuoValue value_;
+};
+
+class DuoValueBinarySensor : public binary_sensor::BinarySensor, public PollingComponent {
+ public:
+  DuoValueBinarySensor(DuoBridge *bridge, DuoValue value) : bridge_(bridge), value_(value) {}
+  void update() override {
+    const duo::DuoMachineState &m = this->bridge_->machine();
+    switch (this->value_) {
+      case DUO_VALUE_ALARM: this->publish_state(m.alarm_text() != nullptr); break;
+      case DUO_VALUE_BEREIT: this->publish_state(m.bereit()); break;
+      case DUO_VALUE_BEZUG: this->publish_state(m.shot_laeuft()); break;
+      case DUO_VALUE_MASCHINE_AN: this->publish_state(m.machine_on()); break;
+      default: break;
+    }
+  }
+  void dump_config() override { ESP_LOGCONFIG("duo_bridge", "DuoValueBinarySensor"); }
+
+ protected:
+  DuoBridge *bridge_;
+  DuoValue value_;
+};
+
+// Maschine an/aus wie die Display-Tasten (Tastencode 1/0 + Start-/Standby-Seite).
+// Der Zustand wird laufend aus der Leitung nachgeführt (pollend), write_state
+// injiziert die Tasten und meldet optimistisch.
+class DuoMachineSwitch : public switch::Switch, public PollingComponent {
+ public:
+  explicit DuoMachineSwitch(DuoBridge *bridge) : bridge_(bridge) {}
+  void update() override { this->publish_state(this->bridge_->machine().machine_on()); }
+  void write_state(bool state) override {
+    this->bridge_->maschine_schalten(state);
+    this->publish_state(state);
+  }
+  void dump_config() override { ESP_LOGCONFIG("duo_bridge", "DuoMachineSwitch"); }
+
+ protected:
+  DuoBridge *bridge_;
+};
+
+// Tastencode wie eine Beruehrung (VP 0x0000, optional Folgeseite).
+class DuoKeypressButton : public button::Button {
+ public:
+  DuoKeypressButton(DuoBridge *bridge, int code, int page) : bridge_(bridge), code_(code), page_(page) {}
+  void press_action() override { this->bridge_->tastendruck(this->code_, this->page_); }
+  void dump_config() override { ESP_LOGCONFIG("duo_bridge", "DuoKeypressButton code %d page %d", this->code_, this->page_); }
+
+ protected:
+  DuoBridge *bridge_;
+  int code_;
+  int page_;
+};
+
+// Uhr stellen: Werteeingabe (number), uebernommen per "Uhr stellen"-Taste —
+// die Sequenz wie ueber die Seite "Datum und Uhrzeit" (code 23 -> x57 ->
+// 0x002E schreiben -> OK). control() uebernimmt den Wert nur.
+class DuoClockNumber : public number::Number {
+ public:
+  void control(float value) override { this->publish_state(value); }
+};
+
+class DuoClockButton : public button::Button {
+ public:
+  void set_stunde(number::Number *n) { this->stunde_ = n; }
+  void set_minute(number::Number *n) { this->minute_ = n; }
+  void set_tag(number::Number *n) { this->tag_ = n; }
+  void set_monat(number::Number *n) { this->monat_ = n; }
+  void set_jahr(number::Number *n) { this->jahr_ = n; }
+  void set_bridge(DuoBridge *b) { this->bridge_ = b; }
+  void press_action() override {
+    if (!this->bridge_ || !this->stunde_ || !this->minute_ || !this->tag_ || !this->monat_ || !this->jahr_)
+      return;
+    this->bridge_->uhr_stellen((int) this->jahr_->state, (int) this->monat_->state, (int) this->tag_->state,
+                               (int) this->stunde_->state, (int) this->minute_->state);
+  }
+  void dump_config() override { ESP_LOGCONFIG("duo_bridge", "DuoClockButton"); }
+
+ protected:
+  DuoBridge *bridge_ = nullptr;
+  number::Number *stunde_ = nullptr, *minute_ = nullptr, *tag_ = nullptr, *monat_ = nullptr, *jahr_ = nullptr;
+};
+
+}  // namespace duo_bridge
+}  // namespace esphome
