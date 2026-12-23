@@ -4,6 +4,9 @@ __pycache__/
 .pio/
 # ESPHome working dir (clone caches, generated build metadata)
 .esphome/
+# ESPHome schreibt eine Beispiel-.gitignore ins YAML-Verzeichnis (components/
+# duo_bridge/), wenn dort `esphome config`/`compile` laeuft — Arbeitsprodukt.
+components/duo_bridge/.gitignore
 # Seitenfotos in Originalgroesse (141 MB); verkleinert liegen sie in docs/seiten/
 captures/seiten/
 captures/probe/
