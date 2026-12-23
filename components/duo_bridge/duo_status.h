@@ -49,9 +49,11 @@ inline std::vector<uint8_t> page_frame(uint16_t seite) {
 }
 
 // Status poll: read `words` VPs starting at `vp` (bridge-initiated; the
-// own-request filter consumes the reply, the frame observer still reports it).
+// own-request filter consumes the reply, the frame observer still reports
+// it). Frame shape parity with the Arduino bridge's own reads
+// (eigene_seiten.h): C6 A5 04 83 <vp> <words> — len counts cmd+payload.
 inline std::vector<uint8_t> vp_read_frame(uint16_t vp, uint8_t words) {
-  return {0xC6, 0xA5, 0x06, 0x83, (uint8_t)(vp >> 8), (uint8_t)(vp & 0xFF), words};
+  return {0xC6, 0xA5, 0x04, 0x83, (uint8_t)(vp >> 8), (uint8_t)(vp & 0xFF), words};
 }
 
 // Maschine an/aus wie die Display-Tasten (zusatz.h maschineSchalten):

@@ -163,6 +163,9 @@ static void test_injection_frames() {
   // Tastencode + page.
   check_steps(duo::keypress_steps(53, 135),
               "0|c6 a5 05 82 00 00 00 35; 0|c6 a5 04 80 03 00 87");
+  // Status poll (parity eigene_seiten.h eigeneSeitenLoop): C6 A5 04 83 <vp> <words>.
+  std::vector<uint8_t> poll = duo::vp_read_frame(0x0050, 9);
+  CHECK(poll == hexes("c6 a5 04 83 00 50 09"), "vp_read_frame != c6 a5 04 83 00 50 09");
 }
 
 static void test_shot_cycle() {

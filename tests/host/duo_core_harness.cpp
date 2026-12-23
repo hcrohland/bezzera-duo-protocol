@@ -256,6 +256,35 @@ static void test_own_request_reply_skips_override() {
         "filtered reply Override-rewritten");
 }
 
+static void test_mainboard_read_reply_not_swallowed() {
+  // US10 transparency: the bridge polls a VP; the mainboard reads the same
+  // VP within the window. The reply to the mainboard's own read must reach
+  // the mainboard — the mainboard's read cancels the own-request entry, so
+  // nothing is consumed blindly (the Arduino bridge would eat it).
+  duo::DuoRelay relay;
+  std::vector<uint8_t> to_mainboard, to_display;
+  unsigned frames = 0;
+  fake_now = 1000;
+  relay.set_clock([] { return fake_now; });
+  relay.set_byte_output([&](duo::DuoRelay::Side dest, const uint8_t *d, size_t n) {
+    auto &out = dest == duo::DuoRelay::Side::kDisplay ? to_display : to_mainboard;
+    out.insert(out.end(), d, d + n);
+  });
+  relay.set_frame_handler([&](duo::DuoRelay::Side, const uint8_t *, size_t, const duo::FrameInfo &) { frames++; });
+  uint8_t req[] = {0xC6, 0xA5, 0x04, 0x83, 0x00, 0x50, 0x09};  // bridge poll: 9 words
+  relay.note_own_request(req, sizeof req);
+  fake_now += 10;
+  uint8_t mb_read[] = {0xC6, 0xA5, 0x04, 0x83, 0x00, 0x50, 0x09};  // mainboard reads the same VP
+  for (uint8_t b : mb_read) relay.feed(duo::DuoRelay::Side::kMainboard, b);
+  CHECK(to_mainboard.empty(), "mainboard read leaked to the mainboard side");
+  fake_now += 10;
+  uint8_t reply[] = {0xC6, 0xA5, 0x06, 0x83, 0x00, 0x50, 0x01, 0x00, 0x5d};  // display answers
+  for (uint8_t b : reply) relay.feed(duo::DuoRelay::Side::kDisplay, b);
+  CHECK(to_mainboard == std::vector<uint8_t>(reply, reply + sizeof reply),
+        "reply to the mainboard's own read was swallowed");
+  CHECK(frames == 2, "frames %u != 2", frames);
+}
+
 static void test_own_request_slot_eviction() {
   // Four slots (Arduino eigene[4]): the free-slot scan takes the LAST free
   // slot, so reads fill slot3 -> slot0; with all busy the next read
@@ -432,6 +461,7 @@ int main(int argc, char **argv) {
   test_verbindungstest_vps_not_tracked();
   test_own_request_register_read();
   test_own_request_reply_skips_override();
+  test_mainboard_read_reply_not_swallowed();
   test_own_request_slot_eviction();
   test_stalled_partial_frame_flushed_raw();
   test_describe_frame();

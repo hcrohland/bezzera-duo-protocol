@@ -110,7 +110,11 @@ class DuoFrameSync {
 // which must not see answers to questions it never asked. VP 0x0000/0x0001
 // are excluded: the mainboard polls those itself every 100 ms
 // (Verbindungstest), so its replies are indistinguishable from the
-// bridge's own.
+// bridge's own. When the mainboard reads the same address itself within the
+// window, the entry is cancelled (cancel_own_request): the replies are no
+// longer attributable, and the mainboard's own reply must never be swallowed
+// (US10 transparency). The bridge's poll reply may then leak to the
+// mainboard — harmless, the mainboard asked the same question.
 class DuoRelay {
  public:
   enum class Side { kDisplay, kMainboard };
@@ -213,6 +217,8 @@ class DuoRelay {
     if (st.pending.size() >= 3 && st.pending.size() == 3 + st.pending[2]) {
       if (side == Side::kMainboard && st.pending[0] != info.header)
         st.pending[0] = info.header;  // glitched header: repaired on the wire (parity, see above)
+      if (side == Side::kMainboard)
+        cancel_own_request(st.pending);  // mainboard reads it itself: stop consuming its replies
       // Reply to a bridge read: sniffed, never relayed, never Override
       // (Arduino eigeneAntwort returns before the Override block).
       bool own = side == Side::kDisplay && own_request_match(st.pending.data(), st.pending.size());
@@ -246,6 +252,25 @@ class DuoRelay {
       }
     }
     return false;
+  }
+  // A mainboard-side read of a remembered address: cancel that entry (no
+  // Arduino equivalent — the port tightens the filter so a mainboard-initiated
+  // read's reply is never swallowed, US10). 0x83 carries the VP in bytes
+  // 4–5, 0x81 the register in byte 4.
+  void cancel_own_request(const std::vector<uint8_t> &frame) {
+    if (frame.size() < 4)
+      return;
+    uint8_t cmd = frame[3];
+    if (cmd == 0x83 && frame.size() >= 6) {
+      uint16_t adr = (uint16_t)(frame[4] << 8 | frame[5]);
+      for (auto &e : own_)
+        if (e.cmd == 0x83 && e.adr == adr)
+          e.cmd = 0;
+    } else if (cmd == 0x81 && frame.size() >= 5) {
+      for (auto &e : own_)
+        if (e.cmd == 0x81 && e.adr == frame[4])
+          e.cmd = 0;
+    }
   }
   void apply_overrides(std::vector<uint8_t> &frame) {
     // Payload (frame[3..]) of a single-VP read reply: 83 vpH vpL 01 wH wL.
