@@ -1,0 +1,93 @@
+# Reference config — M5Stack AtomS3 Lite (ESP32-S3FN8: dual-core, 8 MB flash,
+# no PSRAM). No ESPHome board entry for M5 boards: generic esp32-s3 board +
+# variant + manual pins (validated on ESPHome 2026.12.2).
+#
+# ESPHome floor 2026.12.0 (PayloadLengthU16BE, uart.claim_exclusive), pinned
+# via min_version below. End-user configs consume the component instead with
+#   source: github://hcrohland/bezzera-duo-protocol@<tag>   +   refresh: never
+#
+# Wiring (halved CN6 line, cf. bridge/duo_bridge/duo_bridge.ino). Free GPIOs
+# on the AtomS3 Lite: G5–G8, G38, G39. Display TXD (gelb, 3.3 V) -> GPIO5;
+# GPIO6 -> mainboard RX; mainboard TX (weiss, 4.8 V, needs a divider) ->
+# GPIO7; GPIO8 -> display RXD.
+#
+# Validate from the repo root:
+#   esphome config components/duo_bridge/atom-s3-lite.yaml
+# (the local source path is relative to this file and names the components/
+# folder — here its parent)
+
+esphome:
+  name: duo-bridge
+  friendly_name: "Bezzera Duo Bridge"
+  min_version: "2026.12.0"
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 8MB
+
+external_components:
+  - source:
+      type: local
+      path: ..
+    components: [duo_bridge]
+
+# One duo_bridge instance owns both hubs — no YAML byte-routing. Buffers per
+# the feasibility research: rx 512–1024, tx_buffer_size must be set (>=256)
+# or >=128-byte writes block the loop.
+uart:
+  - id: uart_display
+    rx_pin: 5
+    tx_pin: 6
+    baud_rate: 115200
+    rx_buffer_size: 1024
+    tx_buffer_size: 256
+  - id: uart_mainboard
+    rx_pin: 7
+    tx_pin: 8
+    baud_rate: 115200
+    rx_buffer_size: 1024
+    tx_buffer_size: 256
+
+duo_bridge:
+  display_uart_id: uart_display
+  mainboard_uart_id: uart_mainboard
+  # Log every decoded sniffed frame (direction, VP/cmd, payload) at debug
+  # log level — line debugging like the Arduino bridge's USB protocol output.
+  # Off by default; remove to silence (with the observer unset the relay path
+  # costs nothing).
+  frame_log: true
+  # Events (parity with the Arduino ereignis topic): fired once per state
+  # transition — replace the logger actions with notify / homeassistant.event
+  # to wire notifications in HA.
+  on_shot_done:
+    - logger.log: Duo shot done
+  on_ready:
+    - logger.log: Duo machine ready
+  # The component's entities register on the standard platforms below; an
+  # empty section is enough (every entity has a German default name —
+  # rename via e.g. `kaffee_temp: {name: ...}`).
+
+sensor:
+
+binary_sensor:
+
+text_sensor:
+
+switch:
+
+button:
+  # Tastencode injection from the touch configuration (docs/tasten.json):
+  # code goes to VP 0x0000, page is the follow page (optional). Example:
+  # - name: Spuelung
+  #   code: 8
+  #   page: 108
+
+number:
+
+# Clock: the "Uhr stellen" button runs the display's "Datum und Uhrzeit"
+# sequence (code 23 -> page x57 -> VP 0x002E -> OK) with five numbers;
+# defaults apply, rename via e.g. `clock: {stunde: {name: ...}}` under
+# duo_bridge if desired.
+
+logger:
