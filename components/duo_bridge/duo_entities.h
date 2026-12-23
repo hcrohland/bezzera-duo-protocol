@@ -102,7 +102,7 @@ class DuoValueBinarySensor : public binary_sensor::BinarySensor, public DuoValue
 // Maschine an/aus wie die Display-Tasten (Tastencode 1/0 + Start-/Standby-Seite).
 // Der Zustand wird laufend aus der Leitung nachgefuehrt (pollend), write_state
 // injiziert die Tasten und meldet optimistisch.
-class DuoMachineSwitch : public switch::Switch, public PollingComponent {
+class DuoMachineSwitch : public switch_::Switch, public PollingComponent {
  public:
   explicit DuoMachineSwitch(DuoBridge *bridge) : bridge_(bridge) {}
   void update() override { this->publish_state(this->bridge_->machine().machine_on()); }
@@ -121,7 +121,6 @@ class DuoKeypressButton : public button::Button {
  public:
   DuoKeypressButton(DuoBridge *bridge, int code, int page) : bridge_(bridge), code_(code), page_(page) {}
   void press_action() override { this->bridge_->tastendruck(this->code_, this->page_); }
-  void dump_config() override { ESP_LOGCONFIG("duo_bridge", "DuoKeypressButton code %d page %d", this->code_, this->page_); }
 
  protected:
   DuoBridge *bridge_;
@@ -139,6 +138,9 @@ class DuoClockNumber : public number::Number {
 
 class DuoClockButton : public button::Button {
  public:
+  // codegen builds the button via button.new_button(config, var) — the bridge
+  // arrives in the constructor (set_bridge stays for manual wiring).
+  explicit DuoClockButton(DuoBridge *bridge) : bridge_(bridge) {}
   void set_stunde(number::Number *n) { this->stunde_ = n; }
   void set_minute(number::Number *n) { this->minute_ = n; }
   void set_tag(number::Number *n) { this->tag_ = n; }
@@ -158,7 +160,6 @@ class DuoClockButton : public button::Button {
     zeit.minute = (int) this->minute_->state;
     this->bridge_->uhr_stellen(zeit);
   }
-  void dump_config() override { ESP_LOGCONFIG("duo_bridge", "DuoClockButton"); }
 
  protected:
   DuoBridge *bridge_ = nullptr;
