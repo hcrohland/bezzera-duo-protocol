@@ -2,6 +2,8 @@ __pycache__/
 *.pyc
 *.log
 .pio/
+# ESPHome working dir (clone caches, generated build metadata)
+.esphome/
 # Seitenfotos in Originalgroesse (141 MB); verkleinert liegen sie in docs/seiten/
 captures/seiten/
 captures/probe/
