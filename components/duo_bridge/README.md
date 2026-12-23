@@ -195,6 +195,24 @@ icon); `name` renames it. The polling entities also take `update_interval`
 | `bezug_laeuft` | binary_sensor (running) | Bezug läuft | shot in progress |
 | `maschine` | switch | Maschine | on/off; toggling injects the start/standby codes (Tastencode 1/0 + page) |
 
+### Deferred: the scale entities (Brew by Weight)
+
+The Arduino `ha_mqtt.h` layer exposes further entities that are conditional on
+scale hardware: `gewicht`, `durchfluss`, `letzter_g`, `letzter_s`, `bezuege`
+(scale-tracked shot count), `ziel`, `tara`, the `waage` diagnostic text — plus
+the `stopp` button (GPIO pulse to the volumetric stop input, used to stop a
+shot at target weight). None of them are in this port, **by verdict, not by
+omission**: the [port verdict (issue #7)](https://github.com/hcrohland/bezzera-duo-protocol/issues/7)
+rules scales out of the firmware ("rides HA's Bluetooth stack instead";
+[ADR 0001](../../docs/adr/0001-esphome-port-go.md)), and the
+Arduino bridge's only scale sources are BLE and WLAN polling/push — there is
+no wired-scale path to map. `bezuege_maschine` (the Technikmenue total, VP
+`0x0082`) is **not** scale-dependent and is ported (`bezuege` key above).
+The `stopp` button exists only for the scale workflow's auto-stop; it has no
+bus VP mapping and would need a new output-pin mechanism — deferred with the
+scale set. Wire scales in HA instead (Bluetooth proxy / side board); the
+machine-side values arrive as HA entities from there.
+
 ### `keypresses` (optional list)
 
 Tastencode injection buttons from the touch configuration. Each entry:

@@ -4,8 +4,8 @@
 // sensible names and device classes. Values come from the pure machine-state
 // core (duo_status.h), fed by the sniffed frames; injections (Maschine
 // an/aus, Tastencode, Uhr stellen) go through the bridge's send_to_display.
-// Scale entities (Gewicht/Durchfluss/Ziel/Tara/…) need scale hardware and
-// are a follow-up — not part of this set.
+// Scale entities (Gewicht/Durchfluss/Ziel/Tara/stopp) are deferred by the
+// port verdict (issue #7 / ADR 0001) — see the README's deferral section.
 #pragma once
 
 #include "duo_bridge.h"
