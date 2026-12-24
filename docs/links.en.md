@@ -23,7 +23,7 @@ reachable when added (September 2026).
 
 ## Parts
 
-- [LQ035NC111 datasheet (Data Modul, PDF)](https://www.data-modul.com/sites/default/files/products/LQ035NC111_specification_12007119.pdf) — assumed LCD panel
+- [LQ035NC111 datasheet (Innolux v2.5 spec, mirror PDF)](https://v6-file.globalso.com/upload/p/7060/file/2026-07/lq035nc111-product-spec-v-1-20170601.pdf) — assumed LCD panel (Data-Modul link currently HTTP 403)
 - [SiS9252](https://www.sis.com/Product_9252_PH.aspx) — touch controller
 - [Finder 34.51.7.005.0010 (Farnell)](https://uk.farnell.com/finder/34-51-7-005-0010/relay-spdt-250vac-6a/dp/1169338) — relay with 5 V coil, 6 A / 250 V
 

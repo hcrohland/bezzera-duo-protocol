@@ -62,7 +62,8 @@ Schnittstelle Digital-RGB 24 Bit oder 8 Bit seriell, dazu SPI, über 54-poliges
 Flachkabel. Backlight 6 weiße LEDs in Reihe mit externem Treiber (vermutet
 etwa 18–20 V bei 20 mA). Die Varianten 111, 121 und 211 werden als
 austauschbar gehandelt, Ersatz kostet etwa 10–30 €.
-[Datenblatt](https://www.data-modul.com/sites/default/files/products/LQ035NC111_specification_12007119.pdf).
+[Datenblatt](https://v6-file.globalso.com/upload/p/7060/file/2026-07/lq035nc111-product-spec-v-1-20170601.pdf)
+(Mirror der offiziellen Innolux-Spec v2.5; der Data-Modul-Link gibt derzeit HTTP 403).
 DWIN selbst führt das Datenblatt in seinem Katalog, das Panel ist also sehr
 wahrscheinlich Standard in DWINs 3,5"-Modulen. Die Schutzfolie mit
 „…hnology“, einem chinesischen Schriftzeichen und dem Stempel „PX 9“
@@ -78,12 +79,12 @@ Zuordnung war nicht möglich. Auf dem Aufkleber beginnt der Barcode mit
 | DM | DWIN Smart-LCM | belegt |
 | T | 65K Farben (16 Bit) | belegt |
 | 32240 | 320×240 | belegt |
-| M | M-Serie, Mini DGUS | vermutet |
+| M | consumer-grade application class (nicht „Mini DGUS-Serie"; Mini DGUS ist die Familienbezeichnung) | belegt ([Namensschema](https://www.dwin-global.com/naming-convention/)) |
 | 035 | 3,5" | belegt |
-| _07 | Hardwarevariante | belegt |
+| _07 | Attribut `0` (Basistyp) + Hardware-Revision `7` | belegt (gleiche Quelle) |
 | W | erweiterter Temperaturbereich | belegt |
-| T | mit Touch (älteres Schema ohne C/R, hier kapazitiv, siehe SiS9252) | belegt |
-| Z4 | Kundenversion Nr. 4, vermutlich für Bezzera | vermutet |
+| T | mit Touch; aktuelles Schema unterscheidet TR/TC, T bedeutet offiziell nur „mit Touchpanel" — die „ältere Schema"-Erklärung ist vermutet | belegt / Erklärung vermutet |
+| Z4 | ODM-Produkt 01–99 (Schema offiziell); „für Bezzera" bleibt vermutet | belegt (Schema) / vermutet (Zuordnung) |
 
 Die Geschwister 03WT und 03W laufen mit 3,3–6 V (empfohlen 5 V, 0,5 A),
 UART auf TTL-Pegel mit 1200–691200 Baud und 64 Helligkeitsstufen.

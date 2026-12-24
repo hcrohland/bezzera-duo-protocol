@@ -36,6 +36,7 @@ von der **kalten Maschine mit leerem Tank**; ein Bezug war noch nie auf der Leit
 | 💡 | 5 Pads auf dem Display sind ein Debug-Anschluss | Analogie |
 | 💡 | LCD-Panel ist LQ035NC111 | Aufkleber abgeschnitten |
 | 💡 | Zwischenstecker ist Molex Mini-Fit Jr. (4,2 mm) | Kodierung auf dem Foto, Raster nicht gemessen |
+| ✅ | Schwarzes Mainboard-Ende des Displaykabels: JST-XH-Footprint (2,5 mm), schwarzes Gehäuse (Clone), drei Rippen auf geschlossener Seite | Sichtbefund + Messschieber (7,7 mm über 3 Teilungen, 10,8 mm Gehäuse), 24.12.2026, [connector-spec.md](connector-spec.md) |
 | 💡 | Ersatz-Touchpanels mit FocalTech-/Goodix-Controller laufen nicht | Annahme zur Display-Firmware |
 | 💡 | Alles weitere in [`bauteile.md`](bauteile.md): dort heißt „belegt“ nur „von Hersteller- oder Händlerseiten bestätigt“, nicht an dieser Maschine gemessen | Recherche |
 

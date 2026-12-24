@@ -36,6 +36,7 @@ from the **cold machine with an empty tank**; a shot has never been on the line.
 | 💡 | 5 pads on the display are a debug header | analogy |
 | 💡 | The LCD panel is an LQ035NC111 | label cut off |
 | 💡 | The inline connector is a Molex Mini-Fit Jr. (4.2 mm) | keying on the photo, pitch not measured |
+| ✅ | The black mainboard-side end of the display cable: JST XH footprint (2.5 mm), black housing (clone), three ribs on the closed face | owner sight + caliper (7.7 mm over 3 pitches, 10.8 mm body), 24.12.2026, [connector-spec.md](connector-spec.md) |
 | 💡 | Replacement touch panels with FocalTech/Goodix controllers will not work | assumption about the display firmware |
 | 💡 | Everything else in [`bauteile.md`](bauteile.md) (German): “belegt” there only means “confirmed by manufacturer or dealer pages”, not measured on this machine | research |
 
