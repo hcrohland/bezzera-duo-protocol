@@ -7,7 +7,7 @@ gruen bleibt.
 
 `esphome compile` ist hier nicht Teil des lokalen Gates (ESP-IDF-Toolchain-
 Download noetig, lokal nicht installiert) - dokumentierte Luecke. Compile
-liefert der CI-Job `compile` in .github/workflows/yamls.yml (alle drei
+liefert der CI-Job `compile` in .github/workflows/yamls.yml (alle beiden
 Referenz-YAMLs, gepinnt auf ESPHome 2026.12.2).
 """
 

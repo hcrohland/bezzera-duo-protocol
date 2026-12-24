@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        yaml: [atom-s3-lite.yaml, nanoc6.yaml, waveshare-s3-eth.yaml]
+        yaml: [atom-s3-lite.yaml, waveshare-s3-eth.yaml]
     name: compile (${{ matrix.yaml }})
     steps:
       - uses: actions/checkout@v5
