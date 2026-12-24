@@ -279,3 +279,9 @@ Die beiden Referenz-YAMLs bestehen `esphome config` **und** `esphome compile` in
 CI (`.github/workflows/yamls.yml`; Config-Gate: `tests/validate-yamls.sh`, das
 lokal ohne ESPHome-Binary übersprungen wird; Compile braucht die ESP-IDF-
 Toolchain und ist daher ein CI-only-Job).
+
+Component-C++ lässt sich auch ohne ESP-IDF-Toolchain prüfen:
+`esphome compile --only-generate` für Codegen und ein Host-Syntax-Check
+(`g++ -fsyntax-only -DUSE_HOST`) gegen die echten ESPHome-Header im
+ESPHome-Venv. Stubs nur für plattformspezifische Symbole — reine Stub-Header
+haben in der Praxis reale Compile-Fehler durchgelassen.

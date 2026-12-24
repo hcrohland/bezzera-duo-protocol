@@ -268,3 +268,9 @@ The two reference YAMLs pass `esphome config` **and** `esphome compile` in
 CI (`.github/workflows/yamls.yml`; config gate: `tests/validate-yamls.sh`,
 which skips locally without an ESPHome binary; compile needs the ESP-IDF
 toolchain, so it is a CI-only job).
+
+Component C++ can also be checked without the ESP-IDF toolchain:
+`esphome compile --only-generate` for codegen, plus a host syntax check
+(`g++ -fsyntax-only -DUSE_HOST`) against the real ESPHome headers in the
+ESPHome venv. Stub only platform-specific symbols — pure stub headers let
+real compile errors through in practice.
