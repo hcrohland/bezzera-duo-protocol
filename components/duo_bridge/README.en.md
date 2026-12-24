@@ -128,23 +128,6 @@ GPIOs: G5–G8, G38, G39.
 | `uart_mainboard` | GPIO7 (`rx_pin`) | mainboard → bridge | mainboard TX (white, 4.8 V — divider required) |
 | `uart_mainboard` | GPIO8 (`tx_pin`) | bridge → display | to display RXD |
 
-### M5Stack NanoC6 — [`nanoc6.yaml`](nanoc6.yaml)
-
-Generic `esp32-c6-devkitc-1` + `variant: esp32c6` + `flash_size: 4MB`. Free
-non-strapping GPIOs (schematic-verified): G0, G6, G14, G18, G21, G22, G23;
-G0, G6, G23 stay free after wiring. The logger defaults to USB_SERIAL_JTAG
-(USB pins 12/13), so it needs no UART — the hardware UARTs pick any two GPIOs
-via the GPIO matrix.
-
-| UART | Pin | Direction | Signal |
-|---|---|---|---|
-| `uart_display` | GPIO18 (`rx_pin`) | display → bridge | display TXD (yellow, 3.3 V) |
-| `uart_display` | GPIO14 (`tx_pin`) | bridge → mainboard | to mainboard RX |
-| `uart_mainboard` | GPIO22 (`rx_pin`) | mainboard → bridge | mainboard TX (white, 4.8 V — divider required) |
-| `uart_mainboard` | GPIO21 (`tx_pin`) | bridge → display | to display RXD |
-
-Network side is Wi-Fi (no Ethernet on the C6).
-
 ### Waveshare ESP32-S3-ETH — [`waveshare-s3-eth.yaml`](waveshare-s3-eth.yaml)
 
 Generic `esp32-s3-devkitc-1` + `variant: esp32s3` + `flash_size: 16MB`. Same
@@ -281,7 +264,7 @@ From the repo root (component consumed locally):
 esphome config components/duo_bridge/atom-s3-lite.yaml
 ```
 
-The three reference YAMLs pass `esphome config` **and** `esphome compile` in
+The two reference YAMLs pass `esphome config` **and** `esphome compile` in
 CI (`.github/workflows/yamls.yml`; config gate: `tests/validate-yamls.sh`,
 which skips locally without an ESPHome binary; compile needs the ESP-IDF
 toolchain, so it is a CI-only job).
